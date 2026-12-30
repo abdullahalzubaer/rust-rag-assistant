@@ -1,4 +1,4 @@
-# Folio · Document chat in Rust
+# Folio — A Full-Stack RAG Assistant Built with Rust
 
 Folio is a full-stack retrieval-augmented generation (RAG) prototype. Upload a PDF or text file, ask a question, and open a citation to read the passage behind the answer.
 
@@ -45,6 +45,11 @@ flowchart TD
 ## Run locally
 
 You need Docker with Compose and an NHR@FAU key with access to both models. You can run the [tests](#tests) without an API key.
+
+```sh
+git clone https://github.com/abdullahalzubaer/rust-rag-assistant.git
+cd rust-rag-assistant
+```
 
 1. From a fresh checkout, copy `.env.example` to `.env`. Keep your existing file if you already have one.
 2. Set `nhr_fau_api` in the root `.env`. The backend is the only service that receives this key.
