@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from "react"
 import {
   AlignLeft, ArrowUp, Check, ChevronDown, ChevronRight, CircleHelp, Cpu, FileText,
   Layers, Lightbulb, ListChecks, LoaderCircle, MessageSquare, Moon, PanelLeft,
-  Paperclip, Plus, Sun, Trash2, UploadCloud, X,
+  Paperclip, Plus, Sun, Trash2, UploadCloud, X, Square, Workflow, Zap,
 } from "lucide-react"
-import { api, type DocumentInfo } from "./api"
+import { api, type DocumentInfo, type Step } from "./api"
 import { Button } from "./components/ui/button"
 import { Textarea } from "./components/ui/textarea"
 import { Book } from "./components/Book"
@@ -29,6 +29,9 @@ export default function App() {
   const [active, setActive] = useState("")
   const [draft, setDraft] = useState("")
   const [pending, setPending] = useState("")
+  const [agent, setAgent] = useState(true)
+  const [steps, setSteps] = useState<Step[]>([])
+  const controller = useRef<AbortController | null>(null)
   const [uploading, setUploading] = useState("")
   const [error, setError] = useState("")
   const [offline, setOffline] = useState(false)
@@ -112,25 +115,34 @@ export default function App() {
 
   async function ask() {
     const question = draft.trim()
-    if (!question || busy) return
+    if (!question || busy || controller.current) return
     if (!docs.length) {
       setError("Upload a PDF or TXT file to ask your question.")
       file.current?.click()
       return
     }
+    const run = new AbortController()
+    controller.current = run
+    setSteps([])
     setPending(question)
     setError("")
     setDraft("")
     try {
-      const result = await api.ask(question, scope)
+      const result = agent
+        ? await api.investigate(question, scope, step => setSteps(old => [...old, step]), run.signal)
+        : await api.ask(question, scope, run.signal)
+      run.signal.throwIfAborted()
       const id = active || crypto.randomUUID()
       const turns = [...(chat?.turns || []), { question, ...result }]
       setChats(old => [{ id, turns }, ...old.filter(c => c.id !== id)])
       setActive(id)
     } catch (e) {
-      setError(errorText(e))
+      if (!run.signal.aborted) setError(errorText(e))
       setDraft(question)
-    } finally { setPending("") }
+    } finally {
+      controller.current = null
+      setPending("")
+    }
   }
 
   return <div className={dark ? "app dark" : "app"}
@@ -202,7 +214,7 @@ export default function App() {
         }}>{dark ? <Sun size={18} /> : <Moon size={18} />}</Button>
       </header>
       <div className={landing ? "workspace landing" : "workspace"}>
-        {!landing && <Chat turns={chat?.turns || []} pending={pending} />}
+        {!landing && <Chat turns={chat?.turns || []} pending={pending} progress={agent ? steps : undefined} />}
         <div className="content composer-area">
           {landing && <div className="welcome">
             <Book />
@@ -214,7 +226,8 @@ export default function App() {
           </div>}
           {uploading && <div className="notice" role="status"><LoaderCircle size={16} className="animate-spin" />Indexing {uploading}…</div>}
           <form onSubmit={e => { e.preventDefault(); void ask() }}>
-            <Textarea ref={editor} aria-label="Question" rows={2} placeholder="Ask a question about your documents…"
+            <Textarea ref={editor} aria-label="Question" rows={2} readOnly={!!pending}
+              placeholder={pending ? "Working on your question…" : "Ask a question about your documents…"}
               maxLength={2000} value={draft} onChange={e => setDraft(e.target.value)}
               onKeyDown={e => {
                 if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -231,9 +244,18 @@ export default function App() {
                   {docs.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
                 </select>
               </label>
-              <Button type="submit" className="send ml-auto" variant="accent" disabled={busy} aria-label="Send question" size="icon">
-                {pending ? <LoaderCircle className="animate-spin" size={18} /> : <ArrowUp size={21} />}
-              </Button>
+              <div role="group" aria-label="Answer mode" className="mode">
+                <button type="button" aria-pressed={!agent} disabled={busy} onClick={() => setAgent(false)}
+                  title="One search and a direct answer"><Zap size={14} />Quick</button>
+                <button type="button" aria-pressed={agent} disabled={busy} onClick={() => setAgent(true)}
+                  title="Plan searches, follow leads and check citations"><Workflow size={14} />Agent</button>
+              </div>
+              {pending
+                ? <Button key="stop" type="button" className="send" variant="accent" size="icon" aria-label="Stop answer"
+                    onClick={e => { e.preventDefault(); controller.current?.abort() }}><Square size={15} fill="currentColor" /></Button>
+                : <Button key="send" type="submit" className="send" variant="accent" disabled={busy} aria-label="Send question" size="icon">
+                    <ArrowUp size={21} />
+                  </Button>}
             </div>
           </form>
           {landing && <div className="prompts">
@@ -250,11 +272,11 @@ export default function App() {
     {modal && <Modal title={modal === "help" ? "How it works" : modal === "provider" ? "Model provider" : "Remove document?"} close={() => setModal(null)}>
       {modal === "help" ? <>
         <p><b>1. Upload documents</b>Drop a text-based PDF or UTF-8 TXT file anywhere in Folio. Each file can be up to 10 MB.</p>
-        <p><b>2. Ask a question</b>Choose one document or search all of them. Each question is answered independently from up to five matching passages.</p>
+        <p><b>2. Choose a search mode</b>Agent plans searches, follows leads, and checks its draft against the citations. Quick makes a single search for up to five passages. Both respect your document selection. Each question starts a new search.</p>
         <p><b>3. Check the sources</b>Expand a citation to read its original passage. Chats last until you reload this page. Documents remain indexed until removed.</p>
       </> : modal === "provider" ? <>
         <p><b>NHR@FAU</b>Folio sends document text for embedding, then sends each question and matching passages to the FAU inference service. Only upload material you’re allowed to share.</p>
-        <p>Qdrant stores text chunks and embeddings. All users of this server share the same library.</p>
+        <p>Agent mode also sends focused search queries and draft answers to FAU for review. Qdrant stores text chunks and embeddings. All users of this server share the same library.</p>
         <a href="https://hpc.fau.de/request-llm-api-key/" target="_blank" rel="noreferrer">FAU service documentation ↗</a>
       </> : <>
         <p>Remove “{modal.name}” and its {modal.chunks} indexed chunks? Excerpts in existing chats will stay visible until you clear them.</p>

@@ -112,8 +112,13 @@ impl App {
         Ok(())
     }
 
-    pub async fn search(&self, vector: Vec<f32>, doc: Option<Uuid>) -> Result<Vec<Passage>> {
-        let mut body = json!({"query": vector, "limit": 5, "with_payload": true});
+    pub async fn search(
+        &self,
+        vector: Vec<f32>,
+        doc: Option<Uuid>,
+        limit: usize,
+    ) -> Result<Vec<Passage>> {
+        let mut body = json!({"query": vector, "limit": limit, "with_payload": true});
         if let Some(id) = doc {
             body["filter"] = document_filter(id);
         }
@@ -127,6 +132,37 @@ impl App {
             .points
             .into_iter()
             .map(|p| p.payload)
+            .collect())
+    }
+}
+
+impl App {
+    // The model supplies a passage number. Only the server chooses a document ID.
+    pub async fn neighbors(&self, anchor: &Passage) -> Result<Vec<Passage>> {
+        let chunks: Vec<_> = [anchor.chunk.saturating_sub(1), anchor.chunk + 1]
+            .into_iter()
+            .filter(|n| (1..=anchor.document.chunks).contains(n))
+            .collect();
+        if chunks.is_empty() {
+            return Ok(vec![]);
+        }
+        let filter = json!({"must":[
+            {"key":"id","match":{"value":anchor.document.id}},
+            {"key":"chunk","match":{"any":chunks}}
+        ]});
+        let request = self
+            .http
+            .post(format!("{}/points/scroll", self.collection))
+            .json(&json!({
+                "filter":filter, "with_payload":true, "with_vector":false, "limit":2
+            }));
+        let page: Response<Page<Passage>> = send(request, ERROR).await?;
+        Ok(page
+            .result
+            .points
+            .into_iter()
+            .map(|p| p.payload)
+            .filter(|p| p.document.id == anchor.document.id && chunks.contains(&p.chunk))
             .collect())
     }
 }

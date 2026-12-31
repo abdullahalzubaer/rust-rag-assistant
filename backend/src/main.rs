@@ -1,3 +1,4 @@
+mod agent;
 mod api;
 mod chunking;
 mod documents;
@@ -86,8 +87,7 @@ async fn send<T: DeserializeOwned>(request: RequestBuilder, message: &'static st
 async fn main() -> anyhow::Result<()> {
     dotenvy::dotenv().ok();
     let args: Vec<_> = env::args().skip(1).collect();
-    let usage =
-        "Usage: rust-rag-assistant [serve | models | ingest <path> | ask <question> | list]";
+    let usage = "Usage: rust-rag-assistant [serve | models | ingest <path> | ask [--agent] [--document UUID] <question> | list]";
     if matches!(args.first().map(String::as_str), Some("--help" | "-h")) {
         println!("{usage}");
         return Ok(());
@@ -126,7 +126,32 @@ async fn main() -> anyhow::Result<()> {
             println!("Indexed {} ({} chunks)", doc.name, doc.chunks);
         }
         Some("ask") if args.len() > 1 => {
-            let reply = app.ask(args[1..].join(" "), None).await?;
+            let mut words = &args[1..];
+            let mut agentic = false;
+            let mut scope = None;
+            while let Some(flag) = words.first() {
+                match flag.as_str() {
+                    "--agent" => {
+                        agentic = true;
+                        words = &words[1..];
+                    }
+                    "--document" => {
+                        scope = Some(words.get(1).context("Missing document ID")?.parse()?);
+                        words = &words[2..];
+                    }
+                    _ => break,
+                }
+            }
+            let question = words.join(" ");
+            let reply = if agentic {
+                app.investigate(&question, scope, |step| {
+                    eprintln!("{}", serde_json::json!(step));
+                })
+                .await?
+                .answer
+            } else {
+                app.ask(question, scope).await?
+            };
             println!("{}", reply.answer);
             for (i, p) in reply.sources.iter().enumerate() {
                 println!(

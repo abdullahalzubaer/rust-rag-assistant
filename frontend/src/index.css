@@ -183,3 +183,28 @@ dialog a { color: var(--accent); }
   header { height: 44px; }
   .workspace:not(.landing) form textarea { min-height: 30px; max-height: 50px; }
 }
+
+/* Search controls and the per-answer record of completed agent actions. */
+.tools label { min-width: 0; }
+.tools label span { min-width: 0; }
+.mode { display: flex; padding: 3px; border-radius: 12px; background: var(--panel); margin-left: auto; }
+.mode button { display: flex; align-items: center; padding: 6px 10px; gap: 5px; font-size: 13px; border-radius: 9px; }
+.mode button[aria-pressed=true] { background: var(--surface); color: var(--foreground); box-shadow: 0 1px 4px var(--shade), inset 0 0 0 1px var(--border); }
+.mode button[aria-pressed=true] svg { color: var(--accent); }
+.activity { margin: 0 0 14px; font-size: 13px; color: var(--secondary); }
+.activity summary, .activity li { display: flex; align-items: center; gap: 8px; }
+.activity summary { width: fit-content; list-style: none; font-weight: 500; color: var(--foreground); }
+.activity summary > svg:first-child { color: var(--accent); }
+.activity summary span { color: var(--secondary); font-size: 12px; padding-left: 9px; border-left: 1px solid var(--border); }
+.activity[open] summary > svg:last-child { transform: rotate(180deg); }
+.activity ol:not(:empty) { margin: 12px 0 0 7px; padding-left: 15px; border-left: 1px solid var(--border); }
+.activity li { align-items: baseline; margin-top: 6px; }
+.activity li svg { align-self: flex-start; margin-top: 3px; }
+.activity li small { flex: none; margin-left: auto; font-size: 12px; }
+@media (max-width: 565px) {
+  .tools { gap: 4px; }
+  .tools label { padding-inline: 5px; gap: 3px; margin-left: 4px; }
+  .tools label svg:first-child, .mode svg { display: none; }
+  .mode button { padding: 6px 7px; font-size: 12px; }
+  .tools .send { width: 34px; height: 34px; }
+}

@@ -1054,6 +1054,7 @@ dependencies = [
  "anyhow",
  "axum",
  "dotenvy",
+ "futures-util",
  "pdf-extract",
  "reqwest",
  "serde",

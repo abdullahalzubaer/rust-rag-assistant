@@ -45,3 +45,48 @@ test("handle a reverse proxy failure without exposing the HTML error page", asyn
   t.mock.method(globalThis, "fetch", async () => new Response("<html>", { status: 502 }))
   await assert.rejects(api.list(), /backend connection/)
 })
+
+test("agent reports progress across fragmented UTF-8 lines and preserves scope", async t => {
+  const events = []
+  const step = { type: "plan", queries: ["München"] }
+  const result = { answer: "Mira", sources: [], verified: true, steps: [step] }
+  const stream = [{ event: "step", step }, { event: "answer", result }].map(e => JSON.stringify(e)).join("\n")
+  const bytes = new TextEncoder().encode(stream)
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    assert.equal(url, "/api/chat/stream")
+    assert.deepEqual(JSON.parse(init.body), { question: "Who?", document_id: "abc", mode: "agent" })
+    return new Response(new ReadableStream({
+      start(controller) {
+        for (const byte of bytes) controller.enqueue(new Uint8Array([byte]))
+        controller.close()
+      },
+    }))
+  })
+  const answer = await api.investigate("Who?", "abc", e => events.push(e), new AbortController().signal)
+  assert.deepEqual(events, [step])
+  assert.deepEqual(answer, result)
+})
+
+test("agent surfaces rejected and interrupted streams", async t => {
+  for (const [body, message] of [
+    ['{"event":"error","error":"Model unavailable"}\n', /Model unavailable/],
+    ['{"event":"step","step":{"type":"revise"}}\n', /disconnected/],
+  ]) {
+    const mock = t.mock.method(globalThis, "fetch", async () => new Response(body))
+    await assert.rejects(api.investigate("Who?", "", () => {}, new AbortController().signal), message)
+    mock.mock.restore()
+  }
+})
+
+test("stopping an agent request aborts the underlying fetch", async t => {
+  const controller = new AbortController()
+  t.mock.method(globalThis, "fetch", async (_, init) => {
+    assert.equal(init.signal, controller.signal)
+    return new Promise((_, reject) => {
+      init.signal.addEventListener("abort", () => reject(init.signal.reason))
+    })
+  })
+  const pending = api.investigate("Who?", "", () => {}, controller.signal)
+  controller.abort()
+  await assert.rejects(pending, { name: "AbortError" })
+})

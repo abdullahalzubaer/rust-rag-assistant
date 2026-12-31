@@ -11,7 +11,7 @@ pub struct Document {
     pub chunks: usize,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Passage {
     #[serde(flatten)]
     pub document: Document,
