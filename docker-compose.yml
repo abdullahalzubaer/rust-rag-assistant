@@ -18,9 +18,9 @@ services:
       qdrant:
         condition: service_healthy
     environment:
-      nhr_fau_api: ${nhr_fau_api:-}
-      FAU_CHAT_MODEL: ${FAU_CHAT_MODEL:-gpt-oss-120b}
-      FAU_EMBEDDING_MODEL: ${FAU_EMBEDDING_MODEL:-Qwen3-Embedding-4B}
+      innkube_api: ${innkube_api:-}
+      INNKUBE_CHAT_MODEL: ${INNKUBE_CHAT_MODEL:-qwen4-35b-a3b}
+      INNKUBE_RERANK_MODEL: ${INNKUBE_RERANK_MODEL:-qwen3-reranker-4b}
       BIND_ADDR: 0.0.0.0:3000
       QDRANT_URL: http://qdrant:6333
     restart: on-failure

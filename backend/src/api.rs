@@ -31,6 +31,7 @@ impl IntoResponse for AppError {
 pub fn router(app: Arc<App>) -> Router {
     Router::new()
         .route("/api/health", get(|| async { "ok" }))
+        .route("/api/models", get(active_models))
         .route(
             "/api/documents",
             get(list)
@@ -41,6 +42,11 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/chat", post(ask))
         .route("/api/chat/stream", post(stream_agent))
         .with_state(app)
+}
+
+async fn active_models(State(app): Shared) -> Result<Response> {
+    let models = app.models().await?;
+    Ok(([("Cache-Control", "no-store")], Json(models)).into_response())
 }
 
 async fn list(State(app): Shared) -> Result<Json<Vec<Document>>> {
@@ -81,6 +87,8 @@ struct Question {
     question: String,
     document_id: Option<Uuid>,
     #[serde(default)]
+    history: Vec<crate::conversation::Turn>,
+    #[serde(default)]
     mode: Option<Mode>,
 }
 
@@ -89,30 +97,69 @@ struct Question {
 enum Mode {
     Quick,
     Agent,
+    Auto,
 }
 
 async fn ask(State(app): Shared, Json(input): Json<Question>) -> Result<Json<Value>> {
-    let response = match input.mode.unwrap_or(Mode::Quick) {
-        Mode::Quick => json!(app.ask(input.question, input.document_id).await?),
-        Mode::Agent => json!(
-            app.investigate(&input.question, input.document_id, |_| {})
+    let question = match app
+        .standalone(&input.question, input.document_id, &input.history)
+        .await?
+        .route()
+    {
+        Ok(question) => question,
+        Err(response) => return Ok(Json(response)),
+    };
+    let mode = input.mode.unwrap_or(Mode::Quick);
+    let automatic = matches!(mode, Mode::Auto);
+    let agent = match mode {
+        Mode::Auto => crate::agent::needs_investigation(&question),
+        Mode::Quick => false,
+        Mode::Agent => true,
+    };
+    let mut response = match agent {
+        false => json!(app.ask(question.clone(), input.document_id).await?),
+        true => json!(
+            app.investigate(&question, input.document_id, |_| {})
                 .await?
         ),
     };
+    if automatic {
+        response["selected_mode"] = json!(if agent { "agent" } else { "quick" });
+    }
+    if question != input.question.trim() {
+        response["resolved_question"] = json!(question);
+    }
     Ok(Json(response))
 }
 
 // Each line is a complete JSON event. Drafts never leave the backend before review.
 async fn stream_agent(State(app): Shared, Json(input): Json<Question>) -> Result<Response> {
     llm::question_text(&input.question)?;
-    if matches!(input.mode, Some(Mode::Quick)) {
+    if matches!(input.mode, Some(Mode::Quick | Mode::Auto)) {
         return Err(AppError::Invalid("Streaming requires agent mode."));
     }
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel::<Value>();
     tokio::spawn(async move {
-        let run = app.investigate(&input.question, input.document_id, |step| {
-            let _ = tx.send(json!({"event":"step","step":step}));
-        });
+        let run = async {
+            let question = match app
+                .standalone(&input.question, input.document_id, &input.history)
+                .await?
+                .route()
+            {
+                Ok(question) => question,
+                Err(response) => return Ok(response),
+            };
+            let report = app
+                .investigate(&question, input.document_id, |step| {
+                    let _ = tx.send(json!({"event":"step","step":step}));
+                })
+                .await?;
+            let mut answer = json!(report);
+            if question != input.question.trim() {
+                answer["resolved_question"] = json!(question);
+            }
+            Ok::<_, AppError>(answer)
+        };
         tokio::select! {
             // Dropping the run cancels outstanding requests when the browser disconnects.
             _ = tx.closed() => (),

@@ -1,7 +1,10 @@
 use crate::{App, AppError, Result, send};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
-pub const BASE: &str = "https://hub.nhr.fau.de/api/llmgw/v1";
+pub const BASE: &str = "https://llms.innkube.fim.uni-passau.de";
+pub const DEFAULT_CHAT: &str = "qwen4-35b-a3b";
+pub const EMBEDDING: &str = "octen-embedding-8b";
+pub const RERANKER: &str = "qwen3-reranker-4b";
 
 #[derive(Deserialize)]
 struct Catalog {
@@ -13,9 +16,12 @@ struct Model {
     id: String,
 }
 
+#[derive(Serialize)]
 pub struct Models {
     pub chat: String,
     pub embedding: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reranker: Option<String>,
 }
 
 fn resolve(available: &[String], name: &str) -> Option<String> {
@@ -41,7 +47,7 @@ impl App {
             .bearer_auth(&self.key);
         let catalog: Catalog = send(
             request,
-            "Cannot list FAU models. Check nhr_fau_api and connectivity.",
+            "Cannot list InnKube models. Check innkube_api and connectivity.",
         )
         .await?;
         Ok(catalog.data.into_iter().map(|model| model.id).collect())
@@ -52,12 +58,17 @@ impl App {
             .get_or_try_init(|| async {
                 let ids = self.catalog().await?;
                 let chat = resolve(&ids, &self.chat_model).ok_or(AppError::Service(
-                    "FAU chat model unavailable. Run the models command and set FAU_CHAT_MODEL.",
+                    "InnKube chat model unavailable. Run the models command and set INNKUBE_CHAT_MODEL.",
                 ))?;
                 let embedding = resolve(&ids, &self.embedding_model).ok_or(AppError::Service(
-                    "Qwen3-Embedding-4B unavailable. Run models and check FAU_EMBEDDING_MODEL.",
+                    "InnKube embedding model unavailable. Run models and check the Octen deployment.",
                 ))?;
-                Ok(Models { chat, embedding })
+                let reranker = self.reranker.as_deref().map(|name| {
+                    resolve(&ids, name).ok_or(AppError::Service(
+                        "Reranker unavailable. Check INNKUBE_RERANK_MODEL or set it to off for vector search.",
+                    ))
+                }).transpose()?;
+                Ok(Models { chat, embedding, reranker })
             })
             .await
     }
@@ -69,8 +80,8 @@ mod tests {
 
     #[test]
     fn resolves_publisher_prefix_and_case() {
-        let ids = vec!["Qwen/Qwen3-Embedding-4B".into()];
-        assert_eq!(resolve(&ids, "qwen3-embedding-4b"), Some(ids[0].clone()));
+        let ids = vec!["Octen/Octen-Embedding-8B".into()];
+        assert_eq!(resolve(&ids, "octen-embedding-8b"), Some(ids[0].clone()));
         assert!(resolve(&ids, "other-model").is_none());
     }
 }

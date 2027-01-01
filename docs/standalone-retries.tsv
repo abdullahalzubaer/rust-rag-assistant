@@ -1,0 +1,5 @@
+suite	position	id	mode	prior_pilot	attempts	paired	answerable	outcome	stage	failure	first_recall	final_recall	citation_recall	citation_precision	reference_token_f1	ms	chat	embeddings	tokens	citations
+mtrag	94	13a398b30067d58d179fa8cbc2592449<::>1	quick	false	2	true	true	answered	quick		1	1	1	1	0.30052	1152	1	1	2326	3
+mtrag	94	13a398b30067d58d179fa8cbc2592449<::>1	agent	false	2	true	true	answered	verify		1	1	0.66667	1	0.35176	2523	3	3	3442	2
+mtragun	14	eda35cc4298b7ef3749b875358ba7288<::>1	quick	false	2	true	true	answered	quick		1	1	0.2	1	0.07273	275	1	1	1505	1
+mtragun	14	eda35cc4298b7ef3749b875358ba7288<::>1	agent	false	2	true	true	answered	verify		0.6	0.6	0.2	1	0.0411	2388	3	2	3291	1

@@ -1,0 +1,9 @@
+version	id	pass	first_recall	final_recall	citation_recall	chat	embed	tokens	queries
+before	survey-006	false	0.5	0.5	0	2	3	1091	Alder Creek crew supervisor laboratory employer | Alder Creek crew supervisor lab affiliation | Alder Creek crew supervisor works at which laboratory
+before	survey-027	false	0.5	0.5	0	2	2	1153	Briar Creek crew supervisor | Laboratory that employs the supervisor of the Briar Creek crew
+before	survey-041	false	0.3333333333333333	0.3333333333333333	0	2	3	1487	crew supervisor stores kit in locker C-38 serial number | locker C-38 kit stored by supervisor which crew serial number | which serial number was used by the crew whose supervisor stores a kit in locker C-38
+before	survey-053	false	0.6666666666666666	0.6666666666666666	0.6666666666666666	5	4	3236	crew supervisor for zinc sampling | zinc sampling kit locker code | crew supervisor kit locker code zinc sampling | kit locker code for zinc sampling crew
+after	survey-006	false	0.5	0.5	0	2	3	1146	Alder Creek crew supervisor laboratory employer | Alder Creek crew supervisor lab affiliation | Alder Creek crew supervisor works at which laboratory
+after	survey-027	true	0.5	1	1	4	3	2608	Briar Creek crew supervisor | Laboratory that employs the supervisor of the Briar Creek crew | Bea supervisor Briar creek laboratory employs Bea
+after	survey-041	true	0.3333333333333333	1	1	4	4	3287	crew supervisor stores kit in locker C-38 serial number | locker C-38 kit stored by supervisor which crew serial number | which serial number was used by the crew whose supervisor stores a kit in locker C-38 | Bea Cairn Lab serial number crew
+after	survey-053	false	0.6666666666666666	0.6666666666666666	0.6666666666666666	3	3	1947	crew supervisor for zinc sampling | zinc sampling kit locker code | crew supervisor kit locker code zinc sampling

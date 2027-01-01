@@ -2,7 +2,7 @@
 
 ## Learn the pipeline from the CLI
 
-Start in the repository root with stable Rust, Cargo, Node.js 24 and Docker Compose. Complete the [FAU configuration](../README.md#run-locally) first. With Qdrant running, CLI commands and the web app share the same collection. Each upload creates a new document ID.
+Start in the repository root with stable Rust, Cargo, Node.js 24 and Docker Compose. Complete the [InnKube configuration](../README.md#run-locally) first. With Qdrant running, CLI commands and the web app share the same collection. Each upload creates a new document ID.
 
 ```sh
 docker compose up -d qdrant
@@ -32,9 +32,9 @@ Vite proxies `/api` to Axum at `127.0.0.1:3000`. The Docker build serves the Rea
 
 1. **Start with [chunking.rs](../backend/src/chunking.rs).** Run `cargo test chunking` in `backend/`. The function borrows a string using `&str` and returns owned `String` values. Rust strings use UTF-8. Indexing raw bytes at an arbitrary offset can split a character. This example collects characters, cuts near whitespace at up to 1,500 characters, and repeats 180 characters for context.
 2. **Follow an upload through [documents.rs](../backend/src/documents.rs).** The `move` closure transfers the file bytes to Tokio’s blocking thread pool. The two question marks in `.await.map_err(…)??` handle separate failure paths. The task can fail to join, and the parser can reject the document.
-3. **Inspect [fau.rs](../backend/src/fau.rs) and [embeddings.rs](../backend/src/embeddings.rs).** Tokio’s `OnceCell` coordinates concurrent calls to the model catalog. Serde converts HTTP responses into typed structs. Each batch contains up to 32 passages. Returned indices and dimensions are checked before pairing vectors with text.
+3. **Inspect [innkube.rs](../backend/src/innkube.rs) and [embeddings.rs](../backend/src/embeddings.rs).** Tokio’s `OnceCell` coordinates concurrent calls to the model catalog. Serde converts HTTP responses into typed structs. Each batch contains up to 32 passages. Returned indices and dimensions are checked before pairing vectors with text.
 4. **Read [retrieval.rs](../backend/src/retrieval.rs).** Qdrant stores a point per chunk with the document ID, filename, chunk number, total chunks and text. The first chunk also acts as a catalog entry. A [query](https://api.qdrant.tech/api-reference/search/query-points) returns up to five cosine matches in Quick mode or three per agent search, optionally filtered to one document. Run `cargo test upload_retrieve_cite_and_delete` to follow the HTTP flow with local test doubles.
-5. **Trace the answer in [llm.rs](../backend/src/llm.rs).** FAU receives numbered excerpts and the question. The model returns an answer and passage numbers in JSON. Rust rejects out-of-range references, removes duplicates and attaches excerpts from Qdrant. An empty citation list produces an insufficient-evidence response. The model can still misinterpret a real passage.
+5. **Trace the answer in [llm.rs](../backend/src/llm.rs).** InnKube receives numbered excerpts and the question. The model returns an answer and passage numbers in JSON. Rust rejects out-of-range references, removes duplicates and attaches excerpts from Qdrant. An empty citation list produces an insufficient-evidence response. The model can still misinterpret a real passage.
 6. **Compare [main.rs](../backend/src/main.rs) with [api.rs](../backend/src/api.rs).** Both call the same `App` methods. Axum handlers receive `State<Arc<App>>`, so requests share the HTTP client, model catalog and upload semaphore. Cloning the `Arc` increments a reference count. The `IntoResponse` implementation maps application errors to HTTP responses.
 
 ## Agent loop
@@ -50,13 +50,14 @@ The maximum is six searches and seven chat completions per run. A context lookup
 
 The Rust `Step` enum defines the progress events. The CLI prints them, the JSON endpoint returns the final list, and the streaming endpoint forwards them through a Tokio channel. The `tokio::select!` in [api.rs](../backend/src/api.rs) drops the run if the stream closes. A provider may still finish a request it has already received.
 
-Run `cargo test agent_flow` inside `backend/` to exercise the loop with local FAU and Qdrant stand-ins, including a failed verification followed by a corrected answer.
+Run `cargo test agent_flow` inside `backend/` to exercise the loop with local InnKube and Qdrant stand-ins, including a failed verification followed by a corrected answer.
 
 ## HTTP API
 
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/health` | Check that the Axum process responds |
+| GET | `/api/models` | Return the resolved `chat` and `embedding` IDs used by this backend |
 | GET | `/api/documents` | List indexed IDs, names and chunk counts |
 | POST | `/api/documents` | Upload one multipart field named `file` |
 | DELETE | `/api/documents/{id}` | Remove the document’s points from Qdrant |
@@ -74,6 +75,8 @@ curl -fN http://localhost:8080/api/chat/stream -H 'Content-Type: application/jso
 
 The chat response contains `answer` and `sources`. Each source has `id`, `name`, `chunks`, `chunk` and `text`. Each citation identifies a chunk in the extracted text. PDF page numbers are unavailable.
 
-Agent responses also include `steps` and `verified`. A true value means the model accepted the cited evidence. Check the passages yourself for important claims.
+Agent responses also include `steps` and `verified`. A true value means the reviewer classified the draft as a direct answer and accepted the cited evidence. Check the passages yourself for important claims.
 
-The stream uses `application/x-ndjson`. A line such as `{"event":"step","step":{"type":"search","query":"sensor calibration","added":2}}` reports two newly collected passages. Other step types are `plan`, `context`, `verify` and `revise`. The last line has `event` set to `answer` with the report under `result`, or `error` with a safe message under `error`. After a stream starts, clients must check the final event even if the HTTP status is 200.
+An Agent response ending in `{"type":"clarify"}` asks the user to narrow the subject. It returns `verified: false`, an empty source list and a fixed follow-up question. A replay returns `{"repeat":1}` as the result, counting backward from the newest submitted turn. The browser copies that turn and its sources. A clarification has an empty source list and ends with a `clarify` step. Include the clarification text as the excerpt for the next turn. Both endpoints accept optional `history` in chronological order. Each of up to three entries carries `question`, the same `document_id` as the current request (null for all documents), optional `answer_excerpt` (maximum 600 characters), and optional `clarification_requested` (true after a clarification). Send the missing detail as the next question. The server uses this history only to rewrite the question before fresh retrieval and returns `resolved_question` when the wording changes. The caller manages history. A clear question with missing evidence still gets the existing insufficient-evidence response. See the [verification tests and results](question-fit.md).
+
+The stream uses `application/x-ndjson`. A line such as `{"event":"step","step":{"type":"search","query":"sensor calibration","added":2}}` reports two newly collected passages. Other step types are `plan`, `context`, `verify`, `revise` and `clarify`. The last line has `event` set to `answer` with the report under `result`, or `error` with a safe message under `error`. After a stream starts, clients must check the final event even if the HTTP status is 200.

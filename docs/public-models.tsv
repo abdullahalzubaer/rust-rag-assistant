@@ -1,0 +1,37 @@
+release	model	id	mode	answerable	outcome	final_recall	citation_recall	token_f1	ms	chat	embedding	stage	failure
+mtrag	gemma	3f5fa378239f7475baac89fa40288aaa<::>1	quick	true	answered	1	0.25	0.27230046948356806	1370	1	1	quick	
+mtrag	gemma	3f5fa378239f7475baac89fa40288aaa<::>1	agent	true	answered	1	0.25	0.37037037037037035	4857	3	2	verify	
+mtrag	gemma	1dcbbeb35d4d25ba1ffb787a9f2080e2<::>1	quick	true	abstained	1	0	0	476	1	1	quick	
+mtrag	gemma	1dcbbeb35d4d25ba1ffb787a9f2080e2<::>1	agent	true	abstained	1	0	0	2400	4	3	citations	
+mtrag	gemma	6af5334fbd010b919d7fa174823abd12<::>1	quick	false	answered				1636	1	1	quick	
+mtrag	gemma	6af5334fbd010b919d7fa174823abd12<::>1	agent	false	answered				3048	3	3	verify	
+mtrag	gpt-oss	3f5fa378239f7475baac89fa40288aaa<::>1	quick	true	answered	1	0.5	0.37344398340248963	2344	1	1	quick	
+mtrag	gpt-oss	3f5fa378239f7475baac89fa40288aaa<::>1	agent	true	answered	1	1	0.4794520547945205	7907	3	3	verify	
+mtrag	gpt-oss	1dcbbeb35d4d25ba1ffb787a9f2080e2<::>1	quick	true	answered	1	1	0.14953271028037382	3189	1	1	quick	
+mtrag	gpt-oss	1dcbbeb35d4d25ba1ffb787a9f2080e2<::>1	agent	true	answered	1	1	0.2463768115942029	6543	4	1	verify	
+mtrag	gpt-oss	6af5334fbd010b919d7fa174823abd12<::>1	quick	false	answered				2465	1	1	quick	
+mtrag	gpt-oss	6af5334fbd010b919d7fa174823abd12<::>1	agent	false	answered				6412	3	3	verify	
+mtrag	qwen	6af5334fbd010b919d7fa174823abd12<::>1	quick	false	answered				25305	1	1	quick	
+mtrag	qwen	6af5334fbd010b919d7fa174823abd12<::>1	agent	false	answered				32547	3	3	verify	
+mtrag	qwen	3f5fa378239f7475baac89fa40288aaa<::>1	quick	true	answered	1	0.5	0.2897196261682243	16865	1	1	quick	
+mtrag	qwen	3f5fa378239f7475baac89fa40288aaa<::>1	agent	true	answered	1	0.5	0.34334763948497854	30945	3	3	verify	
+mtrag	qwen	1dcbbeb35d4d25ba1ffb787a9f2080e2<::>1	quick	true	answered	1	1	0.2764227642276423	15970	1	1	quick	
+mtrag	qwen	1dcbbeb35d4d25ba1ffb787a9f2080e2<::>1	agent	true	answered	1	0.5	0.20869565217391303	22556	4	2	verify	
+mtragun	gemma	e64889ce71356d05800b5eaaf36a8149<::>1	quick	true	abstained	0.8333333333333334	0	0	379	1	1	quick	
+mtragun	gemma	e64889ce71356d05800b5eaaf36a8149<::>1	agent	true	answered	0.6666666666666666	0.3333333333333333	0.3262411347517731	4881	3	3	verify	
+mtragun	gemma	c642ef235393cf258d1cc35861d91294<::>1	quick	true	answered	1	1	0.3516483516483517	3302	1	1	quick	
+mtragun	gemma	c642ef235393cf258d1cc35861d91294<::>1	agent	true	answered	1	1	0.4329896907216495	4993	3	3	verify	
+mtragun	gemma	a9859d1e604fd5a5ce8a4b9f4f251475<::>1	quick	false	abstained				498	1	1	quick	
+mtragun	gemma	a9859d1e604fd5a5ce8a4b9f4f251475<::>1	agent	false	abstained				1319	2	3	citations	
+mtragun	gpt-oss	e64889ce71356d05800b5eaaf36a8149<::>1	quick	true	answered	0.8333333333333334	0.3333333333333333	0.14035087719298245	2120	1	1	quick	
+mtragun	gpt-oss	e64889ce71356d05800b5eaaf36a8149<::>1	agent	true	answered	0.6666666666666666	0.16666666666666666	0.21212121212121213	6945	3	3	verify	
+mtragun	gpt-oss	c642ef235393cf258d1cc35861d91294<::>1	quick	true	answered	1	1	0.38202247191011235	1918	1	1	quick	
+mtragun	gpt-oss	c642ef235393cf258d1cc35861d91294<::>1	agent	true	answered	1	1	0.32989690721649484	6510	3	3	verify	
+mtragun	gpt-oss	a9859d1e604fd5a5ce8a4b9f4f251475<::>1	quick	false	abstained				818	1	1	quick	
+mtragun	gpt-oss	a9859d1e604fd5a5ce8a4b9f4f251475<::>1	agent	false	abstained				2822	2	3	citations	
+mtragun	qwen	e64889ce71356d05800b5eaaf36a8149<::>1	quick	true	answered	0.8333333333333334	0.5	0.2777777777777778	25134	1	1	quick	
+mtragun	qwen	e64889ce71356d05800b5eaaf36a8149<::>1	agent	true	answered	0.6666666666666666	0.16666666666666666	0.2463768115942029	38938	3	3	verify	
+mtragun	qwen	c642ef235393cf258d1cc35861d91294<::>1	quick	true	answered	1	1	0.32967032967032966	21704	1	1	quick	
+mtragun	qwen	c642ef235393cf258d1cc35861d91294<::>1	agent	true	answered	1	1	0.4444444444444444	22736	3	2	verify	
+mtragun	qwen	a9859d1e604fd5a5ce8a4b9f4f251475<::>1	quick	false	abstained				13812	1	1	quick	
+mtragun	qwen	a9859d1e604fd5a5ce8a4b9f4f251475<::>1	agent	false	abstained				22569	2	3	citations	

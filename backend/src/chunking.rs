@@ -1,9 +1,13 @@
 // Count Unicode scalar values, never byte offsets into a UTF-8 string.
-const WINDOW: usize = 1_500;
-const OVERLAP: usize = 180;
+pub const WINDOW: usize = 1_500;
+pub const OVERLAP: usize = 180;
 pub const MAX_CHUNKS: usize = 256;
 
 pub fn split(text: &str) -> Vec<String> {
+    split_with_offsets(text, |_, _| {})
+}
+
+pub fn split_with_offsets(text: &str, mut record: impl FnMut(usize, usize)) -> Vec<String> {
     let chars: Vec<char> = text.chars().collect();
     let mut chunks = Vec::new();
     let mut start = 0;
@@ -18,6 +22,15 @@ pub fn split(text: &str) -> Vec<String> {
         }
         let piece: String = chars[start..end].iter().collect();
         if !piece.trim().is_empty() {
+            let first = chars[start..end]
+                .iter()
+                .position(|c| !c.is_whitespace())
+                .unwrap();
+            let last = chars[start..end]
+                .iter()
+                .rposition(|c| !c.is_whitespace())
+                .unwrap();
+            record(start + first, start + last);
             chunks.push(piece);
         }
         if end == chars.len() || chunks.len() > MAX_CHUNKS {

@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react"
+import { savePdf, removePdf } from "./pdfStore"
+import { useCallback, useEffect, useRef, useState } from "react"
 import {
   AlignLeft, ArrowUp, Check, ChevronDown, ChevronRight, CircleHelp, Cpu, FileText,
-  Layers, Lightbulb, ListChecks, LoaderCircle, MessageSquare, Moon, PanelLeft,
+  Database, Layers, Lightbulb, ListChecks, LoaderCircle, MessageSquare, Moon, PanelLeft,
   Paperclip, Plus, Sun, Trash2, UploadCloud, X, Square, Workflow, Zap,
 } from "lucide-react"
-import { api, type DocumentInfo, type Step } from "./api"
+import { api, displayReply, localRepeat, recentHistory, type ActiveModels, type DocumentInfo, type Step } from "./api"
 import { Button } from "./components/ui/button"
 import { Textarea } from "./components/ui/textarea"
 import { Book } from "./components/Book"
@@ -19,7 +20,30 @@ const prompts = [
 const narrow = () => window.matchMedia("(max-width: 760px)").matches
 const errorText = (err: unknown) => err instanceof Error ? err.message : "Something went wrong. Please retry."
 
+function useActiveModels() {
+  const [models, setModels] = useState<ActiveModels | null | undefined>(undefined)
+  const request = useRef<AbortController | null>(null)
+  const reload = useCallback(async () => {
+    request.current?.abort()
+    const controller = new AbortController()
+    request.current = controller
+    setModels(current => current ?? undefined)
+    const result = await api.models(controller.signal).catch(() => null)
+    if (!controller.signal.aborted) setModels(result)
+  }, [])
+  useEffect(() => {
+    void reload()
+    window.addEventListener("focus", reload)
+    return () => {
+      request.current?.abort()
+      window.removeEventListener("focus", reload)
+    }
+  }, [reload])
+  return { models, reload }
+}
+
 export default function App() {
+  const { models, reload } = useActiveModels()
   const [sidebar, setSidebar] = useState(!narrow())
   const [dark, setDark] = useState(localStorage.getItem("theme") === "dark")
   const [modal, setModal] = useState<"help" | "provider" | DocumentInfo | null>(null)
@@ -29,7 +53,8 @@ export default function App() {
   const [active, setActive] = useState("")
   const [draft, setDraft] = useState("")
   const [pending, setPending] = useState("")
-  const [agent, setAgent] = useState(true)
+  const [mode, setMode] = useState<"auto" | "quick" | "agent">("agent")
+  const agent = mode === "agent"
   const [steps, setSteps] = useState<Step[]>([])
   const controller = useRef<AbortController | null>(null)
   const [uploading, setUploading] = useState("")
@@ -42,6 +67,9 @@ export default function App() {
   const selected = docs.find(d => d.id === scope)
   const busy = Boolean(pending || uploading)
   const landing = !chat && !pending
+  const modelStatus = models === undefined
+    ? <span role="status">Loading models…</span>
+    : <button type="button" className="underline" onClick={reload}>Model details unavailable · Retry</button>
 
   async function refresh() {
     try {
@@ -74,7 +102,22 @@ export default function App() {
     node.style.height = Math.min(140, node.scrollHeight) + "px"
   }, [draft])
 
+  function selectScope(next: string) {
+    if (next !== scope) {
+      setActive("")
+      setScope(next)
+      setError("")
+    }
+  }
+
+  function libraryChanged(removed?: string) {
+    setChats(old => old.map(c => !c.scope || c.scope === removed
+      ? { ...c, scope: "", contextStart: c.turns.length }
+      : c))
+  }
+
   function switchChat(id: string) {
+    if (id) setScope(chats.find(c => c.id === id)?.scope ?? "")
     setActive(id)
     setDraft("")
     setError("")
@@ -94,8 +137,13 @@ export default function App() {
         if (!/\.(pdf|txt)$/i.test(item.name)) throw Error("Select a PDF or TXT file.")
         if (item.size > 10 * 1024 * 1024) throw Error("File exceeds 10 MiB.")
         const doc = await api.upload(item)
+        if (/\.pdf$/i.test(item.name)) {
+          try { await savePdf(doc.id, item) }
+          catch { failures.push(item.name + " was indexed, but this browser could not save the PDF for page links.") }
+        }
         setDocs(old => [...old, doc])
-        setScope("")
+        libraryChanged()
+        selectScope("")
       } catch (e) { failures.push(item.name + " — " + errorText(e)) }
     }
     setUploading("")
@@ -108,8 +156,12 @@ export default function App() {
     setModal(null)
     try {
       await api.remove(doc.id)
+      if (/\.pdf$/i.test(doc.name)) {
+        await removePdf(doc.id).catch(() => setError("Document removed. Clear site data to remove any local PDF copy."))
+      }
       setDocs(old => old.filter(d => d.id !== doc.id))
-      if (scope === doc.id) setScope("")
+      libraryChanged(doc.id)
+      if (scope === doc.id) selectScope("")
     } catch (e) { setError(errorText(e)) }
   }
 
@@ -128,13 +180,16 @@ export default function App() {
     setError("")
     setDraft("")
     try {
-      const result = agent
-        ? await api.investigate(question, scope, step => setSteps(old => [...old, step]), run.signal)
-        : await api.ask(question, scope, run.signal)
+      const contextStart = chat?.contextStart ?? 0
+      const context = chat?.turns.slice(contextStart) ?? []
+      const history = recentHistory(context, scope)
+      const result = localRepeat(question, context) ?? (agent
+        ? await api.investigate(question, scope, step => setSteps(old => [...old, step]), run.signal, history)
+        : await api.ask(question, scope, run.signal, history, mode === "auto"))
       run.signal.throwIfAborted()
       const id = active || crypto.randomUUID()
-      const turns = [...(chat?.turns || []), { question, ...result }]
-      setChats(old => [{ id, turns }, ...old.filter(c => c.id !== id)])
+      const turns = [...(chat?.turns || []), displayReply(question, context, result)]
+      setChats(old => [{ id, turns, scope, contextStart }, ...old.filter(c => c.id !== id)])
       setActive(id)
     } catch (e) {
       if (!run.signal.aborted) setError(errorText(e))
@@ -176,7 +231,7 @@ export default function App() {
           {offline && <button className="retry" onClick={refresh}>Library unavailable · Retry</button>}
           {docs.map(doc => <div className="row" data-active={doc.id === scope} key={doc.id}>
             <button disabled={busy} title={doc.name + " · " + doc.chunks + " chunks"} onClick={() => {
-              setScope(doc.id === scope ? "" : doc.id)
+              selectScope(doc.id === scope ? "" : doc.id)
               if (narrow()) setSidebar(false)
             }}><FileText size={16} /><span className="truncate">{doc.name}</span>
               {doc.id === scope && <Check size={14} />}</button>
@@ -195,7 +250,7 @@ export default function App() {
         </div>
         <button className="provider" onClick={() => setModal("provider")}>
           <span><Cpu size={20} /></span>
-          <div>NHR@FAU<small>Model provider</small></div>
+          <div>Passau InnKube<small>Models and provider</small></div>
           <ChevronRight className="ml-auto" size={16} />
         </button>
       </aside>
@@ -214,7 +269,7 @@ export default function App() {
         }}>{dark ? <Sun size={18} /> : <Moon size={18} />}</Button>
       </header>
       <div className={landing ? "workspace landing" : "workspace"}>
-        {!landing && <Chat turns={chat?.turns || []} pending={pending} progress={agent ? steps : undefined} />}
+        {!landing && <Chat docs={docs} turns={chat?.turns || []} pending={pending} progress={agent ? steps : undefined} />}
         <div className="content composer-area">
           {landing && <div className="welcome">
             <Book />
@@ -227,7 +282,7 @@ export default function App() {
           {uploading && <div className="notice" role="status"><LoaderCircle size={16} className="animate-spin" />Indexing {uploading}…</div>}
           <form onSubmit={e => { e.preventDefault(); void ask() }}>
             <Textarea ref={editor} aria-label="Question" rows={2} readOnly={!!pending}
-              placeholder={pending ? "Working on your question…" : "Ask a question about your documents…"}
+              placeholder={pending ? "Working on your question…" : chat?.turns.at(-1)?.steps?.at(-1)?.type === "clarify" && chat.contextStart < chat.turns.length ? "Reply with the missing detail…" : "Ask a question about your documents…"}
               maxLength={2000} value={draft} onChange={e => setDraft(e.target.value)}
               onKeyDown={e => {
                 if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -239,16 +294,18 @@ export default function App() {
               <Button variant="ghost" size="icon" disabled={busy} aria-label="Attach documents" title="Attach documents" onClick={() => file.current?.click()}><Paperclip size={19} /></Button>
               <label>
                 <Layers size={17} /><span className="truncate">{selected?.name || "All documents"}</span><ChevronDown size={14} />
-                <select disabled={busy} aria-label="Search scope" value={scope} onChange={e => setScope(e.target.value)}>
+                <select disabled={busy} aria-label="Search scope" value={scope} onChange={e => selectScope(e.target.value)}>
                   <option value="">All documents</option>
                   {docs.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
                 </select>
               </label>
               <div role="group" aria-label="Answer mode" className="mode">
-                <button type="button" aria-pressed={!agent} disabled={busy} onClick={() => setAgent(false)}
+                <button type="button" aria-pressed={mode === "auto"} disabled={busy} onClick={() => setMode("auto")}
+                  title="Use Agent for comparisons and multi-part questions, Quick otherwise">Auto</button>
+                <button type="button" aria-pressed={mode === "quick"} disabled={busy} onClick={() => setMode("quick")}
                   title="One search and a direct answer"><Zap size={14} />Quick</button>
-                <button type="button" aria-pressed={agent} disabled={busy} onClick={() => setAgent(true)}
-                  title="Plan searches, follow leads and check citations"><Workflow size={14} />Agent</button>
+                <button type="button" aria-pressed={agent} disabled={busy} onClick={() => setMode("agent")}
+                  title="Plan searches, follow leads and check the answer against the question and citations"><Workflow size={14} />Agent</button>
               </div>
               {pending
                 ? <Button key="stop" type="button" className="send" variant="accent" size="icon" aria-label="Stop answer"
@@ -258,6 +315,12 @@ export default function App() {
                   </Button>}
             </div>
           </form>
+          <div className="model-info">
+            {models ? <button type="button" aria-haspopup="dialog" onClick={() => setModal("provider")}>
+              <span><Cpu size={14} />Language model <strong className="truncate">{models.chat}</strong></span>
+              <span><Database size={14} />Embedding model <strong className="truncate">{models.embedding}</strong></span>
+            </button> : modelStatus}
+          </div>
           {landing && <div className="prompts">
             {prompts.map(({ icon: Icon, title, text }) =>
               <Button key={title} size="sm" variant="outline" onClick={() => {
@@ -269,15 +332,23 @@ export default function App() {
       </div>
       <footer>Folio can make mistakes. Check the cited sources.</footer>
     </main>
-    {modal && <Modal title={modal === "help" ? "How it works" : modal === "provider" ? "Model provider" : "Remove document?"} close={() => setModal(null)}>
+    {modal && <Modal title={modal === "help" ? "How it works" : modal === "provider" ? "Models and provider" : "Remove document?"} close={() => setModal(null)}>
       {modal === "help" ? <>
         <p><b>1. Upload documents</b>Drop a text-based PDF or UTF-8 TXT file anywhere in Folio. Each file can be up to 10 MB.</p>
-        <p><b>2. Choose a search mode</b>Agent plans searches, follows leads, and checks its draft against the citations. Quick makes a single search for up to five passages. Both respect your document selection. Each question starts a new search.</p>
-        <p><b>3. Check the sources</b>Expand a citation to read its original passage. Chats last until you reload this page. Documents remain indexed until removed.</p>
+        <p><b>2. Choose a search mode</b>Auto uses Agent for comparisons and selected multi-part questions, and Quick otherwise. Agent plans searches, follows leads, and checks its draft against the citations. Quick makes a single search for up to five passages. All modes respect your document selection. Repeating an answer reuses its citations.</p>
+        <p><b>3. Check the sources</b>Expand a citation to read its passage. This browser saves uploaded PDFs for page links until you remove them here or clear site data. Chats last until you reload this page. Documents remain indexed until removed.</p>
       </> : modal === "provider" ? <>
-        <p><b>NHR@FAU</b>Folio sends document text for embedding, then sends each question and matching passages to the FAU inference service. Only upload material you’re allowed to share.</p>
-        <p>Agent mode also sends focused search queries and draft answers to FAU for review. Qdrant stores text chunks and embeddings. All users of this server share the same library.</p>
-        <a href="https://hpc.fau.de/request-llm-api-key/" target="_blank" rel="noreferrer">FAU service documentation ↗</a>
+        {models ? <>
+          <p><b>Language model</b><code>{models.chat}</code>
+            Writes answers from the retrieved passages. In Agent mode it also plans searches, chooses tools and checks citations.</p>
+          <p><b>Embedding model</b><code>{models.embedding}</code>
+            Converts document passages and search queries into vectors so Qdrant can find similar text.</p>
+        </> : <p>{modelStatus}</p>}
+        {models?.reranker && <p><b>Reranker</b><code>{models.reranker}</code>
+          Compares your question with up to 30 matching passages before choosing what the language model reads.</p>}
+        <p><b>Passau InnKube</b>Folio sends document text, questions and matching passages to InnKube. Agent mode also sends search queries and drafts for review. Only upload material you’re allowed to share.</p>
+        <p>Qdrant stores text chunks and embeddings. Everyone on this server shares the same library.</p>
+        <a href="https://faith.pages.fim.uni-passau.de/public-docs/llm-api/" target="_blank" rel="noreferrer">InnKube service documentation ↗</a>
       </> : <>
         <p>Remove “{modal.name}” and its {modal.chunks} indexed chunks? Excerpts in existing chats will stay visible until you clear them.</p>
         <div className="flex justify-end gap-2">

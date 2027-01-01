@@ -16,22 +16,85 @@ pub struct Passage {
     #[serde(flatten)]
     pub document: Document,
     pub chunk: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pages: Option<[usize; 2]>,
     pub text: String,
 }
 
-fn extract(name: &str, data: Vec<u8>) -> Result<Vec<String>> {
+impl Passage {
+    pub fn location(&self) -> String {
+        match self.pages {
+            Some([a, b]) if a == b => format!("page {a}"),
+            Some([a, b]) => format!("pages {a}–{b}"),
+            None => format!("chunk {}", self.chunk),
+        }
+    }
+}
+
+#[derive(Default)]
+struct PdfText {
+    text: String,
+    // Exclusive Unicode character offsets and one-based physical page numbers.
+    ends: Vec<(usize, usize)>,
+}
+impl PdfText {
+    fn append(&mut self, number: usize, page: &str) {
+        let page = page.trim().trim_start_matches('\u{feff}').trim();
+        if page.is_empty() {
+            return;
+        }
+        let mut end = self.ends.last().map_or(0, |p| p.0);
+        if !self.text.is_empty() {
+            self.text.push_str("\n\n");
+            end += 2;
+        }
+        self.text.push_str(page);
+        self.ends.push((end + page.chars().count(), number));
+    }
+    fn split(&self) -> (Vec<String>, Vec<[usize; 2]>) {
+        let mut pages = Vec::new();
+        let page_at = |offset| self.ends[self.ends.partition_point(|&(end, _)| end <= offset)].1;
+        let chunks = chunking::split_with_offsets(&self.text, |first, last| {
+            pages.push([page_at(first), page_at(last)])
+        });
+        (chunks, pages)
+    }
+}
+
+fn extract(name: &str, data: Vec<u8>) -> Result<(Vec<String>, Vec<[usize; 2]>)> {
+    let mut pdf = PdfText::default();
+    let txt;
     let text = match name
         .rsplit_once('.')
         .map(|(_, ext)| ext.to_ascii_lowercase())
         .as_deref()
     {
         Some("txt") => {
-            String::from_utf8(data).map_err(|_| AppError::Invalid("Text files must use UTF-8."))?
+            txt = String::from_utf8(data).map_err(|_| AppError::Invalid("Text files must use UTF-8."))?;
+            &txt
         }
-        Some("pdf") if data.starts_with(b"%PDF-") => pdf_extract::extract_text_from_mem(&data)
-            .map_err(|_| {
-                AppError::Invalid("Could not read this PDF. Check for password protection.")
-            })?,
+        Some("pdf") if data.starts_with(b"%PDF-") => {
+            let invalid =
+                || AppError::Invalid("Could not read this PDF. Check for password protection.");
+            let mut doc = pdf_extract::Document::load_mem(&data).map_err(|_| invalid())?;
+            if doc.is_encrypted() {
+                doc.decrypt("").map_err(|_| invalid())?;
+            }
+            for number in doc.get_pages().into_keys() {
+                let mut page = String::new();
+                pdf_extract::output_doc_page(
+                    &doc,
+                    &mut pdf_extract::PlainTextOutput::new(&mut page),
+                    number,
+                )
+                .map_err(|_| invalid())?;
+                pdf.append(number as usize, &page);
+                if pdf.text.len() > 2_000_000 {
+                    break;
+                }
+            }
+            &pdf.text
+        }
         Some("pdf") => return Err(AppError::Invalid("Invalid PDF header.")),
         _ => return Err(AppError::Invalid("Please select a PDF or TXT file.")),
     };
@@ -46,13 +109,17 @@ fn extract(name: &str, data: Vec<u8>) -> Result<Vec<String>> {
             "Too much extracted text. Split this document first.",
         ));
     }
-    let chunks = chunking::split(text);
+    let (chunks, pages) = if pdf.ends.is_empty() {
+        (chunking::split(text), Vec::new())
+    } else {
+        pdf.split()
+    };
     if chunks.len() > chunking::MAX_CHUNKS {
         return Err(AppError::Invalid(
             "More than 256 chunks. Split this document first.",
         ));
     }
-    Ok(chunks)
+    Ok((chunks, pages))
 }
 
 impl App {
@@ -72,7 +139,7 @@ impl App {
 
         // PDF parsing is synchronous. Move the owned bytes off Tokio's async workers.
         let filename = name.clone();
-        let chunks = tokio::task::spawn_blocking(move || extract(&filename, data))
+        let (chunks, pages) = tokio::task::spawn_blocking(move || extract(&filename, data))
             .await
             .map_err(|_| AppError::Invalid("Unable to parse this document."))??;
         let document = Document {
@@ -85,7 +152,7 @@ impl App {
             vectors.extend(self.embed(batch).await?);
         }
         // Only write after all batches succeed so a failed embedding leaves no fragments.
-        self.store(&document, chunks, vectors).await?;
+        self.store(&document, chunks, vectors, &pages).await?;
         Ok(document)
     }
 }
@@ -95,9 +162,17 @@ mod tests {
     use super::*;
 
     #[test]
+    fn physical_pages_survive_overlap_and_blank_pages() {
+        let mut pdf = PdfText::default();
+        pdf.append(1, &"🌳".repeat(1300));
+        pdf.append(2, "  ");
+        pdf.append(3, &"é".repeat(1800));
+        assert_eq!(pdf.split().1, vec![[1, 1], [1, 3], [3, 3]]);
+    }
+    #[test]
     fn validates_uploads() {
         assert_eq!(
-            extract("a.TXT", b" hello ".to_vec()).unwrap(),
+            extract("a.TXT", b" hello ".to_vec()).unwrap().0,
             vec!["hello"]
         );
         assert!(extract("a.txt", vec![255]).is_err());

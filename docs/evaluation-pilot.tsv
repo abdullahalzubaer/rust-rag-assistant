@@ -1,0 +1,65 @@
+suite	id	mode	rerun	answerable	outcome	recall3	rr3	first	final	cite_precision	cite_recall	token_f1	fact_match	custom_pass	ms	tokens	chat	embed
+mtragun	a06dfd31abd6a1fa4ef4058fdbcb8b95<::>1	quick	false	true	answered	1	1	1	1	1	0.3333333333333333	0.12727272727272726			2876	1219	1	1
+mtragun	e64889ce71356d05800b5eaaf36a8149<::>1	quick	false	true	answered	0.5	1	0.8333333333333334	0.8333333333333334	1	0.16666666666666666	0.2			1712	988	1	1
+mtragun	d828b2730590e438434b11957ba073cb<::>1	quick	false	true	answered	0.75	1	1	1	1	1	0.39622641509433965			2535	1380	1	1
+mtragun	ca365aa4fa9bd55dd12f7397d919ab0c<::>1	quick	false	false	abstained										806	1295	1	1
+mtragun	7b64ec5133758d91fe5beead2f8c8f81<::>1	quick	false	true	answered	0.6666666666666666	1	1	1	1	0.6666666666666666	0.18633540372670807			3852	2024	1	1
+mtragun	203b3547bf1f92479324ce711a6b881d<::>1	quick	false	true	answered	1	1	1	1	1	0.3333333333333333	0.09090909090909091			1143	1191	1	1
+mtragun	e2ed9221b777498bf286c7e3740a948d<::>1	quick	false	true	answered	1	1	1	1	1	1	0.2			2453	1522	1	1
+mtragun	c642ef235393cf258d1cc35861d91294<::>1	quick	true	true	answered	1	1	1	1	1	1	0.41304347826086957			84	2058	1	1
+mtragun	c359d515f4e49833a10623e0287ec224<::>1	quick	false	true	answered	1	1	1	1	1	0.6666666666666666	0.5124555160142349			4379	2290	1	1
+mtragun	d99477ecf6d1d33e72be6d84813811e3<::>1	quick	false	true	answered	1	1	1	1	1	1	0.24561403508771928			728	1559	1	1
+mtragun	a9859d1e604fd5a5ce8a4b9f4f251475<::>1	quick	false	false	abstained										779	1623	1	1
+mtragun	8eaec9020a315fa21363db6109498c05<::>1	quick	false	true	answered	0.75	1	1	1	1	0.75	0.1990521327014218			2727	1647	1	1
+mtragun	679d6cbfe6731c55cdb13c7acfb0c628<::>1	quick	false	true	answered	1	1	1	1	1	1	0.6666666666666666			2474	1339	1	1
+mtragun	eda35cc4298b7ef3749b875358ba7288<::>1	quick	true	true	answered	0.6	1	1	1	1	0.2	0.0851063829787234			2108	1538	1	1
+mtragun	9e546a01f75a8a67b1e4088f4c8cac34<::>1	quick	true	true	answered	1	1	1	1	1	0.6666666666666666	0			3382	1782	1	1
+mtragun	a06dfd31abd6a1fa4ef4058fdbcb8b95<::>1	agent	false	true	answered	1	1	1	1	1	0.3333333333333333	0.17857142857142858			4223	1963	3	3
+mtragun	e64889ce71356d05800b5eaaf36a8149<::>1	agent	false	true	answered	0.5	1	0.5	0.6666666666666666	1	0.16666666666666666	0.17054263565891473			6938	2209	3	3
+mtragun	d828b2730590e438434b11957ba073cb<::>1	agent	false	true	answered	0.75	1	0.75	1	1	1	0.5066666666666667			7662	3574	3	3
+mtragun	ca365aa4fa9bd55dd12f7397d919ab0c<::>1	agent	false	false	abstained										2607	1628	2	3
+mtragun	7b64ec5133758d91fe5beead2f8c8f81<::>1	agent	false	true	answered	0.6666666666666666	1	0.6666666666666666	1	1	0.6666666666666666	0.17391304347826086			9691	6545	5	2
+mtragun	203b3547bf1f92479324ce711a6b881d<::>1	agent	false	true	answered	1	1	1	1	1	0.3333333333333333	0.17777777777777778			2194	1575	3	1
+mtragun	e2ed9221b777498bf286c7e3740a948d<::>1	agent	false	true	answered	1	1	1	1	1	1	0.3076923076923077			5990	2877	3	3
+mtragun	c642ef235393cf258d1cc35861d91294<::>1	agent	true	true	answered	1	1	1	1	1	1	0.35555555555555557			3697	3370	3	3
+mtragun	c359d515f4e49833a10623e0287ec224<::>1	agent	false	true	answered	1	1	1	1	1	1	0.572347266881029			10051	4797	3	3
+mtragun	d99477ecf6d1d33e72be6d84813811e3<::>1	agent	false	true	answered	1	1	1	1	1	1	0.24561403508771928			3059	2695	3	1
+mtragun	a9859d1e604fd5a5ce8a4b9f4f251475<::>1	agent	false	false	abstained										2422	3126	2	3
+mtragun	8eaec9020a315fa21363db6109498c05<::>1	agent	false	true	answered	0.75	1	0.75	0.75	1	0.75	0.2857142857142857			6269	3499	3	3
+mtragun	679d6cbfe6731c55cdb13c7acfb0c628<::>1	agent	false	true	answered	1	1	1	1	1	1	0.6666666666666666			2312	1949	3	1
+mtragun	eda35cc4298b7ef3749b875358ba7288<::>1	agent	true	true	answered	0.6	1	0.6	0.6	1	0.2	0.029850746268656716			14749	6148	5	2
+mtragun	9e546a01f75a8a67b1e4088f4c8cac34<::>1	agent	true	true	abstained	1	1	1	1	0	0	0			14549	4826	5	4
+mtrag	dd6b6ffd177f2b311abe676261279d2f<::>1	quick	false	false	abstained										2860	1726	1	1
+mtrag	5b2404d71f9ff7edabddb3b1a8b329e7<::>1	quick	false	true	answered	1	1	1	1	1	1	0.24113475177304963			2512	1899	1	1
+mtrag	62a5aee8a497bee6fc467df13bf23cfc<::>1	quick	false	true	answered	1	1	1	1	1	1	0.5952380952380952			2464	2230	1	1
+mtrag	e9dd465e8dd63a80dda8f3ce9cba6848<::>1	quick	false	true	answered	1	1	1	1	0.6666666666666666	1	0.5323741007194245			3756	1456	1	1
+mtrag	535ebd306304982e4e49cc989ce5b10b<::>1	quick	false	true	answered	1	1	1	1	1	1	0.4788732394366197			1733	1302	1	1
+mtrag	d5b1e735a040853ed361a3dfde1b8ef0<::>1	quick	false	true	answered	1	1	1	1	1	0.5	0.5454545454545454			1777	1704	1	1
+mtrag	dd6b6ffd177f2b311abe676261279d2f<::>1	agent	false	false	abstained										1751	3016	2	3
+mtrag	5b2404d71f9ff7edabddb3b1a8b329e7<::>1	agent	false	true	answered	1	1	1	1	1	1	0.3150684931506849			5538	3443	3	3
+mtrag	62a5aee8a497bee6fc467df13bf23cfc<::>1	agent	false	true	answered	1	1	1	1	1	1	0.6736842105263158			8026	3509	3	1
+mtrag	e9dd465e8dd63a80dda8f3ce9cba6848<::>1	agent	false	true	answered	1	1	1	1	0.6666666666666666	1	0.5034013605442177			6518	2904	3	1
+mtrag	535ebd306304982e4e49cc989ce5b10b<::>1	agent	false	true	answered	1	1	1	1	1	1	0.45569620253164556			6751	2488	3	3
+mtrag	d5b1e735a040853ed361a3dfde1b8ef0<::>1	agent	false	true	answered	1	1	1	1	1	0.5	0.4444444444444444			3181	2243	3	1
+custom	survey-001	quick	false	true	answered	1	1	1	1	1	1		true	true	2341	823	1	1
+custom	survey-002	quick	false	true	answered	1	1	1	1	1	1		true	true	1040	774	1	1
+custom	survey-003	quick	false	false	abstained									true	1803	425	1	1
+custom	survey-004	quick	false	true	answered	1	1	1	1	1	1		true	true	149	1210	1	1
+custom	survey-005	quick	false	true	answered	1	1	1	1	1	1		true	true	646	737	1	1
+custom	survey-006	quick	false	true	abstained	0.5	1	0.5	0.5	0	0		false	false	673	869	1	1
+custom	survey-007	quick	false	true	answered	0.5	0.3333333333333333	1	1	1	1		true	true	1712	1123	1	1
+custom	survey-008	quick	false	true	answered	1	1	1	1	1	1		true	true	663	635	1	1
+custom	survey-009	quick	false	false	abstained									true	650	634	1	1
+custom	survey-010	quick	false	true	answered	1	1	1	1	1	1		true	true	1514	1140	1	1
+custom	survey-011	quick	false	true	answered	1	1	1	1	1	1		true	true	1024	1061	1	1
+custom	survey-001	agent	false	true	answered	1	1	1	1	1	1		true	true	3401	1751	3	3
+custom	survey-002	agent	false	true	answered	0.5	1	0.5	1	1	1		true	true	3387	1946	3	2
+custom	survey-003	agent	false	false	abstained									true	4058	2301	4	5
+custom	survey-004	agent	false	true	answered	1	1	1	1	1	1		true	true	9022	4575	5	4
+custom	survey-005	agent	false	true	answered	1	1	1	1	1	1		true	true	2952	1391	3	1
+custom	survey-006	agent	false	true	abstained	0.5	1	0.5	0.5	0	0		false	false	1104	1560	2	3
+custom	survey-007	agent	false	true	answered	0.5	1	0.5	1	1	1		true	true	5280	2129	3	2
+custom	survey-008	agent	false	true	answered	1	1	1	1	1	1		true	true	2065	1301	3	1
+custom	survey-009	agent	false	false	abstained									true	4207	2028	3	4
+custom	survey-010	agent	false	true	answered	1	1	1	1	1	1		true	true	4127	2072	3	3
+custom	survey-011	agent	false	true	answered	1	1	1	1	1	1		true	true	2644	2007	3	3

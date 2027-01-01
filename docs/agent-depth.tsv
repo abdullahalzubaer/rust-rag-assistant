@@ -1,0 +1,19 @@
+release	id	mode	first_k	answerable	outcome	initial_recall	final_recall	citation_recall	word_f1	ms	calls	tokens	same_first_query	additional_reference_hits_at_4_5
+mtrag	3f5fa378239f7475baac89fa40288aaa<::>1	agent	3	true	answered	0.75	1	1	0.46831955922865015	4183	6	4399	true	0
+mtrag	3f5fa378239f7475baac89fa40288aaa<::>1	agent	5	true	answered	1	1	1	0.5590778097982709	2551	6	4523	true	1
+mtrag	3f5fa378239f7475baac89fa40288aaa<::>1	quick	5	true	answered	1	1	1	0.4727272727272727	301	2	1870		1
+mtrag	1dcbbeb35d4d25ba1ffb787a9f2080e2<::>1	agent	3	true	answered	0.5	0.5	0.5	0.39593908629441626	9549	9	10886	true	0
+mtrag	1dcbbeb35d4d25ba1ffb787a9f2080e2<::>1	agent	5	true	answered	1	1	1	0.4017857142857143	5596	7	9537	true	1
+mtrag	1dcbbeb35d4d25ba1ffb787a9f2080e2<::>1	quick	5	true	answered	1	1	0.5	0.3645833333333333	346	2	1948		0
+mtrag	6af5334fbd010b919d7fa174823abd12<::>1	agent	3	false	answered					4028	6	3956	true	
+mtrag	6af5334fbd010b919d7fa174823abd12<::>1	agent	5	false	answered					5258	6	5460	true	
+mtrag	6af5334fbd010b919d7fa174823abd12<::>1	quick	5	false	answered					241	2	1637		
+mtragun	e64889ce71356d05800b5eaaf36a8149<::>1	agent	3	true	answered	0.5	0.6666666666666666	0.5	0.33663366336633666	8545	9	6095	true	0
+mtragun	e64889ce71356d05800b5eaaf36a8149<::>1	agent	5	true	answered	0.8333333333333334	0.8333333333333334	0.8333333333333334	0.37398373983739835	5068	9	4810	true	2
+mtragun	e64889ce71356d05800b5eaaf36a8149<::>1	quick	5	true	answered	0.8333333333333334	0.8333333333333334	0.6666666666666666	0.4063745019920319	323	2	1203		2
+mtragun	c642ef235393cf258d1cc35861d91294<::>1	agent	3	true	answered	1	1	1	0.29441624365482233	2803	6	3475	true	0
+mtragun	c642ef235393cf258d1cc35861d91294<::>1	agent	5	true	answered	1	1	1	0.29213483146067415	2357	6	4516	true	0
+mtragun	c642ef235393cf258d1cc35861d91294<::>1	quick	5	true	answered	1	1	1	0.3310344827586207	313	2	2058		0
+mtragun	a9859d1e604fd5a5ce8a4b9f4f251475<::>1	agent	3	false	abstained					3269	8	4529	true	
+mtragun	a9859d1e604fd5a5ce8a4b9f4f251475<::>1	agent	5	false	abstained					727	5	2458	true	
+mtragun	a9859d1e604fd5a5ce8a4b9f4f251475<::>1	quick	5	false	abstained					314	2	1308		

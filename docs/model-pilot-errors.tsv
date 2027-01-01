@@ -1,0 +1,15 @@
+attempt	id	mode	status	ms	chat	embed	answer_or_error
+deepseek	survey-059	quick	abstained	833	1	1	I couldn’t find enough information in the selected documents to answer that.
+deepseek	survey-059	agent	error	90001	1	0	FAU could not generate an answer. Check the model and quota.
+deepseek	survey-065	quick	abstained	744	1	1	I couldn’t find enough information in the selected documents to answer that.
+deepseek	survey-065	agent	error	90001	1	0	FAU could not generate an answer. Check the model and quota.
+deepseek	survey-079	quick	abstained	1578	1	1	I couldn’t find enough information in the selected documents to answer that.
+deepseek	survey-079	agent	error	40915	1	0	The model returned an incomplete or invalid answer.
+deepseek	survey-083	quick	abstained	631	1	1	I couldn’t find enough information in the selected documents to answer that.
+deepseek	survey-083	agent	error	90001	1	0	FAU could not generate an answer. Check the model and quota.
+gpt-oss	survey-065	quick	HTTP 429	37	0	1	Embedding failed. Check the FAU API key and quota.
+gpt-oss	survey-065	agent	answered	3906	3	2	Ember Lab
+granite	survey-092	quick	answered	280	1	1	Gita, violet stripe
+granite	survey-092	agent	error	818	4	2	The model returned an incomplete or invalid answer.
+qwen	survey-079	quick	answered	15239	1	1	Eli, EX-155
+qwen	survey-079	agent	HTTP 429	16241	1	1	Embedding failed. Check the FAU API key and quota.

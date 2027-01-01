@@ -2,6 +2,17 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { api } from "../src/api.ts"
 
+test("read the active model IDs and report failed lookups", async t => {
+  const models = { chat: "publisher/Dialog", embedding: "Vector" }
+  const fetchModels = t.mock.method(globalThis, "fetch", async url => {
+    assert.equal(url, "/api/models")
+    return Response.json(models)
+  })
+  assert.deepEqual(await api.models(), models)
+  fetchModels.mock.mockImplementation(async () => Response.json({ error: "Lookup failed" }, { status: 502 }))
+  await assert.rejects(api.models(), /Lookup failed/)
+})
+
 test("upload one file as multipart and let the browser supply its boundary", async t => {
   const file = new File(["water"], "survey.txt")
   t.mock.method(globalThis, "fetch", async (url, init) => {
@@ -89,4 +100,58 @@ test("stopping an agent request aborts the underlying fetch", async t => {
   const pending = api.investigate("Who?", "", () => {}, controller.signal)
   controller.abort()
   await assert.rejects(pending, { name: "AbortError" })
+})
+
+test("repeat the answer locally with its sources and keep the original topic", async () => {
+  const { localRepeat, recentHistory } = await import("../src/api.ts")
+  const turn = { question: "RQ2?", answer: "A".repeat(599)+"🌊more", sources: [{ text: "private" }] }
+  const repeat = localRepeat("say it again?", [turn])
+  assert.equal(repeat.answer, turn.answer)
+  assert.deepEqual(repeat.sources, turn.sources)
+  assert.equal(localRepeat("say it again in German", [turn]), undefined)
+  assert.throws(() => localRepeat("repeat that", []))
+  const history = recentHistory([turn, repeat], "doc")
+  assert.equal(history.length, 1)
+  assert.equal(history[0].answer_excerpt, "A".repeat(599)+"🌊")
+  assert.equal(history[0].document_id, "doc")
+  assert.ok(!JSON.stringify(history).includes("private"))
+})
+
+test("send the last three turns including a pending clarification", async t => {
+  const { recentHistory } = await import("../src/api.ts")
+  const turns = ["a","b","c","Which services?"].map(question => ({
+    question, answer: "Which department?", sources: [], steps: [{ type: "clarify" }]
+  }))
+  const history = recentHistory(turns, "")
+  assert.deepEqual(history.map(h => h.question), ["b","c","Which services?"])
+  assert.equal(history.at(-1).clarification_requested, true)
+  assert.equal(history.at(-1).answer_excerpt, "Which department?")
+  t.mock.method(globalThis, "fetch", async (_, init) => {
+    assert.deepEqual(JSON.parse(init.body).history, history)
+    return Response.json({ answer: "done", sources: [] })
+  })
+  await api.ask("Procurement", "", undefined, history)
+})
+
+test("replay conversational variants and preserve citations for an older reply", async () => {
+  const { localRepeat, displayReply } = await import("../src/api.ts")
+  const first = { question: "Who?", answer: "Mira", sources: [{ chunk: 1 }] }
+  const turns = [first, { question: "Where?", answer: "Berlin", sources: [] }]
+  for (const phrase of ["say it again", "What did you just say?", "Could you repeat that?", "say   it again!"]) {
+    assert.equal(localRepeat(phrase, turns).answer, "Berlin")
+  }
+  assert.equal(localRepeat("Say it more simply", turns), undefined)
+  const older = displayReply("Go back one response", turns, { repeat: 2 })
+  assert.equal(older.question, "Go back one response")
+  assert.deepEqual(older.sources, first.sources)
+  assert.equal(older.answer, first.answer)
+})
+
+test("Auto delegates the resolved mode choice to the server", async t => {
+  t.mock.method(globalThis, "fetch", async (_, init) => {
+    assert.equal(JSON.parse(init.body).mode, "auto")
+    return Response.json({ selected_mode: "quick", answer: "Example", sources: [] })
+  })
+  const reply = await api.ask("Who wrote this?", "", undefined, [], true)
+  assert.equal(reply.selected_mode, "quick")
 })

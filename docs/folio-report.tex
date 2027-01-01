@@ -1,0 +1,220 @@
+\documentclass[sigconf,nonacm]{acmart}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage{orcidlink}
+\settopmatter{printacmref=false}
+\setcopyright{none}
+\pagestyle{plain}
+\begin{document}
+\title{Folio: Building and Evaluating a Conversational Document Assistant in Rust}
+\author{\texorpdfstring{Abdullah Al Zubaer\,\orcidlink{0009-0001-0842-7434}}{Abdullah Al Zubaer}}
+\authornote{The author is a PhD candidate at the University of Passau, Germany. This project was carried out independently of that position.}
+\affiliation{%
+  \institution{Independent Researcher}
+  \city{Passau}
+  \country{Germany}
+}
+\email{abdullahalzubaer@gmail.com}
+\authorsaddresses{}
+\renewcommand{\shortauthors}{Abdullah Al Zubaer}
+\begin{abstract}
+Folio answers questions about uploaded documents and lets readers inspect the supporting passages. We implemented two search strategies in Rust to study when extra searches justify their cost. On 102 matched answerable standalone questions, single-search Quick cited 85.2\% of reference passages and multi-search Agent cited 81.9\% with hybrid retrieval. On 253 matched answerable follow-ups, supplying previous dialogue raised Agent's citation recall from 51.6\% to 66.9\%. Reviewing missed answers revealed that the assistant sometimes dropped a product name before searching. We trace that failure through the application, describe its repair and evaluate an optional rule for choosing a search mode.
+\end{abstract}
+\maketitle
+\section{The design problem}
+Consider a question about two files: \emph{Who calibrates the sensor and which locker holds their field kit?} The field notes name Mira. A separate roster associates Mira with locker B-17. Before reading the notes, the assistant cannot put Mira's name in its search query. Once it finds the name, it can look up the locker. If the user selects only the field notes, even a correct guess of B-17 would violate the document selection.
+
+This example from Folio's sample library captures the engineering objective. The user should be able to inspect both supporting excerpts, restrict the search to one document, and see an explicit refusal when evidence runs out. We developed Folio to learn Rust by implementing retrieval-augmented generation (RAG) directly. Keeping the search loop in the application let us record which queries ran, which passages survived ranking, and which passages supported the answer.
+
+\section{From upload to cited answer}
+The React and TypeScript client sends a PDF or plain-text file to an Axum server. The server extracts PDF text in memory, splits it into windows of 1,500 Unicode characters with 180 characters of overlap, and embeds each passage. The overlap preserves context near boundaries. A passage carries its document identifier, filename and chunk number. Qdrant persists the text and vectors. The server discards the original upload. Scanned pages require optical character recognition before upload.
+
+The web app and command-line client share Rust retrieval and generation functions. Tokio runs asynchronous requests. Serde maps structured model outputs to Rust types so the server can reject invalid tool arguments and citations. Docker Compose runs the frontend, backend and Qdrant locally. Figure~\ref{fig:system} shows how both clients reach the same document index and remote models.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[x=1mm,y=1mm,
+  font=\sffamily\fontsize{8}{9.5}\selectfont,
+  box/.style={draw=black!55,rounded corners=1.2mm,align=center,
+    inner sep=1mm,minimum height=11mm,fill=black!3},
+  link/.style={latex-latex,thick,draw=black!80},
+  note/.style={font=\sffamily\fontsize{7.3}{8.5}\selectfont,fill=white,inner sep=1pt}]
+\node[box,text width=43mm] (web) at (23,0)
+  {\textbf{React chat}\\Uploads, questions, citations};
+\node[box,text width=30mm] (cli) at (64,0)
+  {\textbf{Rust CLI}\\Ingest, ask, evaluate};
+\node[box,text width=77mm,fill=cyan!7!white,draw=cyan!40!black,minimum height=22mm] (app) at (40,-25)
+  {\textbf{Rust backend}\\[2pt]
+   Upload: extract text, split and index passages\\
+   Chat: resolve references, choose Quick or Agent\\
+   Answer: search within scope, draft and validate citations};
+\draw[link] (web.south) -- node[note]{Axum HTTP API} (23,-14);
+\draw[link] (cli.south) -- node[note]{Shared functions} (64,-14);
+\node[box,text width=31mm] (db) at (17,-54)
+  {\textbf{Qdrant}\\Local passage store\\Text, vectors and IDs};
+\node[box,text width=40mm,fill=orange!8] (cloud) at (58,-54)
+  {\textbf{Passau model gateway}\\Remote embeddings,\\reranking and chat};
+\draw[link] (17,-36) -- node[note]{Store and search} (db.north);
+\draw[link] (58,-36) -- node[note]{Model requests and replies} (cloud.north);
+\end{tikzpicture}
+\caption{Folio's two clients share a Rust backend. Qdrant keeps the index locally. The backend sends text to Passau for model inference. Arrows show two-way communication.}
+\Description{The browser calls Axum and the command line invokes Rust functions directly. The backend indexes uploads and resolves questions. It exchanges passages with local Qdrant and calls the remote model gateway for embeddings, ranking and generation.}
+\label{fig:system}
+\end{figure}
+
+\subsection{Where the data goes}
+Only the backend reads the provider key. The InnKube gateway at Passau receives document text for embedding, queries and matching passages for ranking and generation. Agent sends its draft and cited passages for review. The interface displays the active model identifiers. Chats stay in the current page until cleared or reloaded. Everyone with access to the instance shares one document library.
+
+We moved from FAU to Passau after rate limits interrupted early evaluation. The new embedding model produced 4,096 dimensions versus 2,560 previously. We used a separate collection and retained the old index so migration would not silently mix incompatible vectors. We record the active configuration for each run because provider and model changes can alter both latency and search results.
+
+\subsection{How to check the application}
+Configure the gateway key and run \texttt{docker compose up -d}. At \url{http://localhost:8080}, upload both files from \texttt{examples/}. Ask the opening question and check both citations. Then select only the field notes and ask for the locker again. This catches a scope leak that a correct-answer score alone would reward.
+
+The browser sends the mode, selected file and recent turns to \texttt{/api/chat}. Agent streams progress and withholds drafts during review. Unverified hits appear separately from cited sources.
+\clearpage
+\section{When should Folio search again?}
+\subsection{A baseline and a bounded agent}
+Quick searches once and asks the language model to answer from up to five passages. A separate mode, Agent, plans up to three searches. It can then make two tool calls to search again or read adjacent chunks. For the Mira example, a second query can combine the newly discovered name with the missing locker assignment. Each tool operates within the original document scope. The browser streams progress and allows cancellation.
+
+Both modes require citations to point to valid passage numbers. Agent also asks a separate model call to inspect the question, proposed answer and cited excerpts. An off-topic or unsupported draft gets one revision, optionally with a corrective search. Agent releases a supported answer, asks for a missing detail or withholds the draft. The reviewer can make mistakes, so the interface lets the reader inspect the original text.
+
+\subsection{Establishing a reason to use Agent}
+We first isolated the name-lookup problem with a synthetic survey. The fixture contains 100 automatically validated questions, including scope restrictions, traps in document text and missing facts. Eleven early cases produced ten passes in each mode. We then held back five questions requiring two files and scored both the facts and their sources. In the historical FAU panel, Quick earned no strict passes across five model configurations. GPT-OSS Agent passed five of five and Qwen Agent passed three. Four DeepSeek Agent trials failed before scoring. The best run showed that the loop could follow leads. The small, deliberately difficult sample could not tell us how often users would benefit.
+
+\subsection{Public evaluation protocol}
+We used IBM's MTRAG and MTRAG-UN tasks because they provide dialogue, reference answers and labeled passages, including cases with insufficient evidence.\footnote{IBM public release and generation tasks: \url{https://github.com/IBM/mt-rag-benchmark}. The pinned commit and checksums are in \texttt{scripts/evaluate.sh}.} The first experiment kept single-user-turn tasks with explicit answerable or unanswerable labels. MTRAG contributed 96 tasks and MTRAG-UN contributed 16. We pooled the reference passages for each release before selecting questions, preventing each item from receiving only its own supporting text. The pools contained 225 and 236 passages respectively. These smaller pools make search easier than retrieval over the original collections.
+
+We used the same question and library for both modes, alternated execution order, and issued requests sequentially. The Rust evaluator creates and removes an isolated Qdrant collection. It records searches, passages, citations, outcomes, provider calls and elapsed time. We measured three different properties:
+\begin{itemize}
+\item \textbf{Retrieval recall} is the fraction of labeled passages found across searches.
+\item \textbf{Citation recall} is the fraction of labeled passages cited in the final answer. It can penalize omission of a duplicate passage.
+\item \textbf{Token F1} is the harmonic mean of precision and recall over normalized answer words against the reference. A correct paraphrase can score poorly.
+\end{itemize}
+We average recall per answerable question. For unanswerable questions we count explicit abstentions separately. An invalid provider response earns no abstention credit.
+
+\subsection{Combining semantic and lexical search}
+Vector search sometimes missed exact identifiers. We added a keyword branch, reserved 20 candidate slots for semantic hits, admitted lexical matches and deduplicated the combined pool to at most 30 passages. A reranker orders this pool. Rust checks the positions and scores before mapping them back to stored text. The Passau configuration uses Qwen4-35B-A3B for chat, Octen Embedding 8B for vectors and Qwen3-Reranker-4B for ranking.
+
+\begin{table}[h]
+\caption{Matched standalone runs. Hybrid retrieval improved both modes. Quick retained the highest citation recall. Recall and F1 use 102 answerable questions. Time covers 111 pairs.}
+\label{tab:hybrid}
+\small
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}llrrrr@{}}
+\toprule
+Mode & Search & Found & Cited & F1 & Mean s\\
+\midrule
+Quick & Vector & 96.0\% & 83.3\% & .452 & 1.17\\
+Quick & Hybrid & 98.5\% & 85.2\% & .456 & 1.37\\
+Agent & Vector & 93.2\% & 75.5\% & .415 & 3.75\\
+Agent & Hybrid & 97.7\% & 81.9\% & .439 & 3.70\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Table~\ref{tab:hybrid} shows why we kept Quick as the reference. Hybrid Agent gained 6.4 percentage points in citation recall, yet used 1,022 provider calls versus Quick's 333. Both modes abstained on eight of nine unanswerable cases under each configuration. The vector run recovered two of three failed pairs on retry. Hybrid recovered both of its failures. We compared the first complete pairs common to both runs.
+
+We fixed Quick at five passages and Agent at three for this comparison. Verification changed between builds and earlier caching was uncertain. These results compare pipelines. A six-question depth check later raised Agent's final retrieval recall from 79.2\% to 95.8\% with five initial passages. We adopted five for the first hybrid search and kept three for follow-ups.
+\section{What changes when the user follows up?}
+The first public experiment excluded 1,197 later turns. A failure in the web app showed why that mattered. Folio returned a cited explanation of a report's research questions. The user typed \emph{say it again}. The assistant searched the report for the new phrase and reported insufficient evidence. The previous answer and its citations were already on screen.
+
+\subsection{Distinguishing replay from a new search}
+An explicit repeat now copies the response and its sources locally. For less familiar phrasing, a resolver can request replay by relative turn number. Rephrasing or asking about a new fact triggers fresh retrieval. A short reply to a clarification supplies the missing detail. If two subjects fit, the resolver can ask which one the user means before searching.
+
+The browser sends at most three earlier exchanges from the same scope, limiting each earlier answer excerpt to 600 characters. New chats and scope changes reset this context. The backend treats dialogue as untrusted input for resolving references. Only fresh document passages can support new claims. The interface displays the rewritten question so the user can see which subject Folio searched for.
+
+\subsection{A conversation-level comparison}
+We matched earlier logs, including failed attempts, to public conversation identifiers. Previously exposed conversations went to development. We froze a split by conversation to prevent different turns of one conversation crossing partitions. The reserved partition contained 14 MTRAG and 376 MTRAG-UN conversations. The latter supplies a labeled target with its preceding dialogue.
+
+We selected 359 eligible follow-ups, pooled 711 passages and ran Quick and Agent with history disabled and enabled. Each history condition received the same prior benchmark dialogue. This design controls the input to each mode. A live conversation can accumulate mistakes from Folio's own earlier answers.
+
+\begin{table}[h]
+\caption{First attempts on follow-ups. Citation recall uses 253 matched answerable questions. Correct refusals use 85 matched unanswerable questions. Time and calls cover 359 attempts per row.}
+\label{tab:history}
+\small
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}llrrrr@{}}
+\toprule
+Mode & History & Cited & Refusals & Mean s & Calls\\
+\midrule
+Quick & Off & 69.6\% & 57 & 1.54 & 1,077\\
+Quick & On  & 70.1\% & 69 & 1.92 & 1,391\\
+Agent & Off & 51.6\% & 48 & 3.76 & 3,118\\
+Agent & On  & 66.9\% & 65 & 4.41 & 3,583\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Table~\ref{tab:history} shows that history helped Agent recover evidence and decline more unsupported requests. Its clarification count fell from 101 to 35. Quick remained faster. History adds a model call, but an early clarification can avoid all later searches.
+
+Of 1,436 first attempts, 18 returned malformed JSON and five failed the resolver schema. We retried only the 23 failed trials once, preserving the original logs. Twenty-one recovered. On the expanded set of 272 matched answerable questions, Quick moved from 70.5\% to 71.1\% with history and Agent from 52.7\% to 67.1\%. Two MTRAG-UN trials remained unscored. Reporting both sets makes the effect of excluding failures visible.
+
+\section{Choosing a useful clarification}
+An earlier draft answered a question about services with advice about serving court papers. Its citations could support the wrong interpretation. We added a question-fit check and replayed ten stored drafts with scripted review decisions. The backend released three, withheld six and asked for clarification once. This verified how code handles decisions. We needed a live experiment to assess the decisions themselves.
+
+We reviewed 19 underspecified MTRAG-UN development questions. Thirteen had prior dialogue, producing 32 cases with the six standalone questions. In one case the preceding turn supplied Ventura County. In another, two possible charts remained. We revised the planner prompt to ask for a specific missing field before searching. On the same 32 cases, targeted questions increased from five to 24 and generic requests fell from 14 to one.
+
+\begin{table}[h]
+\caption{Manual review of 40 reserved underspecified questions. Agent identified a missing detail in 35. Both modes saw the same dialogue and passages.}
+\label{tab:clarify}
+\small
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrr@{}}
+\toprule
+Response action & Quick & Agent\\
+\midrule
+Asked for a relevant detail & 18 & 35\\
+Generic or possibly redundant question & 0 & 3\\
+Answered directly & 15 & 0\\
+Abstained & 7 & 2\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+After freezing the planner, we selected 40 of 59 reserved questions by hashing their identifiers. Table~\ref{tab:clarify} reports one manual assessment per response, including 32 questions with dialogue. Asking which World Cup edition the user meant resolved a real ambiguity. Asking which software kit they used after they had named the React kit added work. Because every item was labeled underspecified, we needed clear questions to detect unnecessary interruptions.
+\section{Locating failures before changing retrieval}
+\subsection{The missing product name}
+We added twelve answerable development controls, six with dialogue. The original Agent answered all twelve. The revised Agent asked which service the user meant when they asked about changing from metered to unmetered pricing. Two earlier turns named IBM Direct Link. The planner had received a standalone question with the product name removed.
+
+We froze the original run's question rewrites and replayed the same inputs through both planners. Each answered all twelve. Citation recall was 94.4\% for the original planner and 97.2\% for the revised one. Token F1 moved from 53.5\% to 50.5\%. The replay showed that both planners could use the name when present. It did not establish a general winner.
+
+We then isolated the resolver. Each build processed six public follow-ups, three synthetic ambiguities and three topic changes three times. The original lost Direct Link on all three pricing requests in this batch. The first revision kept it twice but turned a singular price question about two alternatives into a request for both prices. We instructed the resolver to preserve a unique active subject across corrections, ask which alternative the user means and honor a change of topic.
+
+The final resolver retained all six subjects in 18 attempts, asked for a choice in all nine ambiguous trials, and copied all nine independent topic changes. One English clarification appeared in Chinese. These are repeated development checks. In a subsequent end-to-end run Agent answered all twelve controls and two additional pricing repetitions with sources.
+
+\subsection{Was the uncited evidence missing?}
+The three pricing responses cited three, two and two of the three reference passages. The omitted passage ranked first or second in the two incomplete cases. Each reference contained overlapping billing instructions. Retrieving more passages would not repair a failure to select one already in the draft context.
+
+We added candidate identifiers to the evaluator and tested expanded citation instructions on eight fresh development questions over 308 passages. Citation recall stayed at 95.3\% in both modes. We removed the instructions. On the index fund comparison, three reference passages made it into the candidate pool but fell outside the returned results. Agent cited the other five. With the question wording fixed, separate runs at depths five and eight each found and cited seven of eight passages. They missed different passages. The wider run took 6.26 seconds versus 5.14. We kept five as the first-search default.
+
+\section{Choosing a mode in the deployed app}
+The optional Auto mode checks the resolved question for comparisons, selected English and German multi-part phrases, or multiple question marks. It routes matches to Agent and other questions to Quick. This rule adds no classification request. The user can see which mode ran and can choose either mode manually.
+
+\begin{table}[h]
+\caption{Eight development questions in the second citation run. Auto replays seven Quick results and one Agent result. Calls exclude indexing.}
+\label{tab:auto}
+\small
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Mode & Token F1 & Citation recall & Mean s & Calls\\
+\midrule
+Quick & 45.8\% & 95.3\% & 1.69 & 32\\
+Agent & 44.0\% & 95.3\% & 3.74 & 76\\
+Auto replay & 45.5\% & 95.3\% & 2.05 & 38\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Table~\ref{tab:auto} estimates what the rule would have cost by selecting the measured branch for each question. Quick performed best in this sample. Only one case exercised the Agent branch. The replay used the experimental citation prompt, which we later removed. We retained manual selection and the existing Agent default in the browser.
+
+\subsection{Release checks}
+The release passed 33 Rust and 12 frontend tests. The suites cover Unicode splitting, upload validation, scope filters, tool limits, citation rejection, cancellation, local replay and API errors. Mock services exercise the HTTP boundary without a provider key. Live requests ran sequentially against isolated evaluation collections.
+
+A browser test exposed unnecessary requests to identify an already selected document. A scoped Agent search now consults that file before asking for clarification. In the deployed build, an English comparison triggered Agent, a simple lookup used Quick, and a repeat reused its citations without a network search. A German follow-up returned a cited German answer. In another chat the user asked who led the team. Folio asked whether they meant Orion or Vega. The one-word reply \emph{Orion} produced the correct cited team lead.
+
+\section{Conclusions and next steps}
+Quick was the strongest baseline for ordinary lookups. Agent earned its additional calls when it could follow a discovered name, and benefited most from history on public follow-ups. The clearest practical improvement came from preserving the subject before retrieval. The cost of losing it was an avoidable interruption for the user.
+
+The next release should preserve page and section locations during extraction so users can verify a citation in the PDF. Broader testing should include naturally generated chat histories, mixed-language clarifications and a larger set of complex questions with both clear and ambiguous controls. The application remains a local prototype. Shared deployment requires authenticated libraries and per-document authorization.
+
+\paragraph{Reproducibility.}
+The repository's \texttt{docs/} directory contains the evaluation protocol, paired measurements, manual review and routing diagnostics. The Rust evaluator emits per-trial JSON Lines. Local logs include retrieved content. The public comparison uses compact passage pools and descriptive means, with no claim of official benchmark ranking.
+\end{document}

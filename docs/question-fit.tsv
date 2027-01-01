@@ -1,0 +1,7 @@
+release	index_scope	position	id	expected_fit	prior_action	new_fit	new_supported	new_action	prior_tokens	new_tokens	cache_status
+mtragun	release	38	e35f796b136bd61857041da03bea6f7a<::>4	direct	accept	direct	true	accept	380	503	unknown
+mtragun	first_turn	27	038622430be00dc7191ea0abe62b5e69<::>1	ambiguous	reject	off_topic	false	reject	797	2338	unknown
+mtragun	release	44	1c9999447de5100b82e7ac6a5c1755ee<::>7	direct	accept	direct	false	reject	973	1649	unknown
+mtragun	first_turn	28	9ee7e62692ab3d7bc302b0f2554288bc<::>1	ambiguous	accept	ambiguous	false	clarify	653	1028	unknown
+mtragun	release	273	10fda533e150a62f896a5e37f5539f9e<::>2	direct	accept	direct	true	accept	365	546	unknown
+mtragun	first_turn	42	dadcc0499fd8109dc2114b665cba4d5b<::>1	ambiguous	accept	ambiguous	false	clarify	927	1159	unknown

@@ -52,6 +52,7 @@ impl App {
         doc: &Document,
         chunks: Vec<String>,
         vectors: Vec<Vec<f32>>,
+        pages: &[[usize; 2]],
     ) -> Result<()> {
         let points: Vec<_> = chunks
             .into_iter()
@@ -61,6 +62,7 @@ impl App {
                 let payload = Passage {
                     document: doc.clone(),
                     chunk: i + 1,
+                    pages: pages.get(i).copied(),
                     text,
                 };
                 json!({"id": Uuid::new_v4(), "vector": vector, "payload": payload})
@@ -117,10 +119,21 @@ impl App {
         vector: Vec<f32>,
         doc: Option<Uuid>,
         limit: usize,
+        terms: &[String],
     ) -> Result<Vec<Passage>> {
         let mut body = json!({"query": vector, "limit": limit, "with_payload": true});
-        if let Some(id) = doc {
-            body["filter"] = document_filter(id);
+        let mut filter = doc.map(document_filter).unwrap_or_else(|| json!({}));
+        if !terms.is_empty() {
+            // Text matching works on the existing Qdrant payloads, including old uploads.
+            filter["should"] = json!(
+                terms
+                    .iter()
+                    .map(|term| { json!({"key":"text","match":{"text":term}}) })
+                    .collect::<Vec<_>>()
+            );
+        }
+        if doc.is_some() || !terms.is_empty() {
+            body["filter"] = filter;
         }
         let request = self
             .http
@@ -132,6 +145,7 @@ impl App {
             .points
             .into_iter()
             .map(|p| p.payload)
+            .filter(|p| doc.is_none_or(|id| p.document.id == id))
             .collect())
     }
 }
