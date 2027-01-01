@@ -6,6 +6,26 @@ Folio is a Rust learning project. Each stage adds a capability that can be teste
 
 **Next step** — Compare section-aware chunking with the fixed-window baseline on research papers. Keep the current retrieval settings fixed.
 
+## Development priorities · 2027-01-02
+
+This order guides feature work. The numbered stages below group related tasks and retain the evaluation history.
+
+| Priority | Feature | How to check it |
+| --- | --- | --- |
+| 1 | Structure-aware chunking | Keep headings, paragraphs and page ranges together where possible. Check whether retrieval finds each research question and its findings. |
+| 2 | Inline citations | Link individual claims to supporting excerpts. Confirm each link opens the correct passage and PDF page when available. |
+| 3 | Hierarchical RAG | Compare section summaries with passage search on whole-paper questions. Trace summary claims back to original passages. |
+| 4 | Persistent conversations | Restore messages, document selection and citations after reload. Test deletion and prevent removed documents from entering follow-up context. |
+| 5 | Index versioning | Detect incompatible settings, rebuild separately and verify rollback after a failed rebuild. |
+| 6 | Authentication and access control | Verify that two users cannot access each other’s documents, chats or tool results. Complete before shared deployment. |
+| 7 | Graph-enhanced RAG (optional) | If cross-document relationships are still missed, compare entity traversal with the strongest existing retrieval method. |
+
+### First comparison
+
+Use the two existing research papers in separate test indexes, leaving the active library untouched. Start with the [current chunker](backend/src/chunking.rs) using 1,500 characters and 180 characters of overlap. Change only the chunk boundaries and section metadata. Keep the embedding model, retrieval settings and passage budget fixed.
+
+Before testing, mark the supporting passages for questions about goals, methods and findings. Compare evidence coverage, page accuracy and chunk count. Inspect missed passages and retain the fixed-window fallback for documents without reliable headings. Use this small comparison to decide whether a larger benchmark is warranted.
+
 ## Completed
 
 ### 1. Single-search RAG · Quick
@@ -86,6 +106,7 @@ Change one thing at a time. Pick the target metric and acceptable latency or cal
 - [ ] Rebuild into a separate collection from supplied source files. The server discards original uploads and the uploading browser keeps PDF copies locally, so ask for re-upload when needed. Test a failed rebuild and rollback before switching the active collection.
 - [x] Record physical PDF page ranges and link citations to the original PDF in the uploading browser.
 - [ ] Preserve section hierarchy and paragraph boundaries. Compare evidence coverage with fixed-size chunks.
+- [ ] Add inline citations that connect individual claims to verified source excerpts and retain page navigation.
 
 **Done when** — A citation leads to the correct extracted text in test documents, an incompatible configuration cannot mix vectors, and a failed rebuild leaves the previous index usable. Compare evidence coverage with stage 3.
 
@@ -103,7 +124,8 @@ Change one thing at a time. Pick the target metric and acceptable latency or cal
 - [x] Add clarification, answer replay and opt-in [Auto routing](docs/auto-routing.md). Keep manual mode selection.
 
 - [x] Use a bounded history to turn follow-ups into standalone questions. Retrieve fresh evidence for each answer. Reset context on a new chat, scope change or removal of a referenced document.
-- [ ] Evaluate automatic routing separately on standalone questions. Compare against both always using Quick and always using Agent, including the cost of choosing a mode. Preserve manual selection.
+- [ ] Persist conversations across reloads and support deletion. Restore document scope and exclude deleted sources from future context.
+- [ ] Extend the [eight-question Auto pilot](docs/auto-routing.md) with held-out standalone questions, multi-part questions and multilingual follow-ups before changing defaults. Compare support and cost against Quick and Agent.
 
 **Done when** — “Who calibrates the sensor?” followed by “Where is her kit?” finds the roster. Switching to the field notes alone prevents reuse of the locker answer. Adopt routing only if it reduces effort while preserving answer quality on held-out questions.
 
@@ -120,7 +142,8 @@ This work can start alongside evaluation. Complete it before moving beyond local
 ### 8. Explore advanced retrieval and local inference · Optional
 
 - [ ] Compare local embeddings and local language model inference through Rust provider interfaces. Check tool support and rebuild the index for each embedding model.
-- [ ] If evaluation reveals missed relationships, test graph traversal over linked entities. For long-document summaries, compare hierarchical retrieval with passage search.
+- [ ] Compare hierarchical retrieval with passage search for long-document summaries.
+- [ ] If evaluation reveals missed relationships, test graph traversal over linked entities.
 
 **Done when** — Each experiment has a reproducible comparison against the strongest earlier baseline, including citation quality, runtime and memory use. Record which ideas were adopted or dropped and why.
 
@@ -138,3 +161,6 @@ Check off tasks as they land. Add a row for each completed milestone or experime
 | Multi-model evaluation | [Synthetic pilot and replays](docs/model-pilot.md) · [Public results](docs/public-models.md) | Separate output validation failures from retrieval quality and review missing-evidence labels |
 | PDF navigation | [Page extraction](backend/src/documents.rs) · [Local originals](frontend/src/pdfStore.ts) | Newly indexed PDFs retain physical page ranges |
 | Agent recovery | [Agent](backend/src/agent.rs) · [Tests](backend/src/tests.rs) | One extra generation per run for recoverable model output errors, with citation checks retained |
+| Hybrid retrieval | [Matched comparison](docs/hybrid-search.md) | Combined keyword and vector candidates with reranking. The individual contributions still need testing. |
+| Conversational RAG | [Dialogue results](docs/dialogue-results.md) · [Clarification review](docs/clarification-review.md) | Added bounded history, clarification and answer replay within a chat |
+| Auto routing | [Pilot and browser checks](docs/auto-routing.md) | Added opt-in routing while retaining manual Quick and Agent selection |

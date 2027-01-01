@@ -12,11 +12,13 @@ Read the [technical report](docs/folio-report.pdf) for the architecture and expe
 
 The [development roadmap](ROADMAP.md) tracks completed work and the next experiments. See [evaluation results](docs/evaluation-results.md) for a comparison of Quick and Agent.
 
-![Folio showing the searches, citation check and two sources for an answer](docs/images/agent.png)
+![Folio showing the searches, citation check and two sources for an answer](docs/images/folio-v02-agent.png)
+
+*The desktop and mobile screenshots use a scripted example with the two survey files below.*
 
 ## Try a question that needs two documents
 
-<img align="right" width="220" src="docs/images/citation.png" alt="The survey roster citation expanded on mobile">
+<img align="right" width="220" src="docs/images/folio-v02-mobile-source.png" alt="The survey roster citation expanded on mobile">
 
 Upload [field-notes.txt](examples/field-notes.txt) and [survey-roster.txt](examples/survey-roster.txt). Select **All documents** and **Agent**, then ask
 
